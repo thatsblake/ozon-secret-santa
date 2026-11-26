@@ -88,8 +88,15 @@ const DEFAULT_QUESTIONS = [
 const THEMES = ['polar', 'ozon', 'aurora', 'cosmos', 'cyber', 'sakura', 'frost', 'gold', 'halloween', 'tropic'];
 
 function newGame(input = {}) {
-  const slug = slugify(input.slug || input.title || 'santa');
-  if (DB.games[slug]) throw new Error('Такой адрес уже занят, придумайте другой');
+  let slug = slugify(input.slug || input.title || 'santa');
+  // Не блокируем создание из-за занятого адреса — аккуратно добавляем суффикс.
+  // Иначе кнопка «Создать игру» кажется неработающей.
+  if (DB.games[slug]) {
+    const base = slug;
+    let n = 2;
+    while (DB.games[slug] && n < 100) slug = `${base}-${n++}`;
+    if (DB.games[slug]) slug = `${base}-${rid(3).toLowerCase()}`;
+  }
   const adminToken = token();
   const g = {
     id: rid(8),
