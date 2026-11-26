@@ -1,0 +1,31 @@
+# Render Blueprint — положите этот файл в корень репозитория.
+# Render → New → Blueprint → выбрать репозиторий → Apply.
+# После этого КАЖДЫЙ `git push` в main автоматически пересобирает и обновляет сайт.
+services:
+  - type: web
+    name: ozon-secret-santa
+    env: node
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: "npm install --no-audit --no-fund && npm run check"
+    startCommand: "node server.js"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      # Render сам выставляет PORT; сервер читает process.env.PORT.
+
+# ─── Если нужна постоянная база между деплоями (платный план Starter+) ───
+# Раскомментируйте блок ниже и задайте тот же путь в переменной DATA_DIR.
+#   disk:
+#     name: santa-data
+#     mountPath: /opt/render/project/src/data
+#     sizeGB: 1
+# и добавьте в envVars:
+#   - key: DATA_DIR
+#     value: /opt/render/project/src/data
+# На бесплатном плане ФС эфемерна: после редеплоя data/db.json создаётся заново
+# (демо-игра поднимается автоматически). Для теста этого достаточно.

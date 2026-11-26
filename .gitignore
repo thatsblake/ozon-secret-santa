@@ -1,0 +1,16 @@
+# зависимости и кэши
+node_modules/
+.cache/
+.npm/
+*.log
+
+# данные рантайма: там лежат токены организаторов — в git их НЕ коммитим
+data/*.json
+data/*.tmp
+!data/.gitkeep
+
+# локальные артефакты
+uploads/
+.DS_Store
+*.zip
+.sudo_as_admin_successful
