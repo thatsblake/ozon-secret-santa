@@ -144,96 +144,38 @@ function initHeroSnow() {
   if (!stack || stack.dataset.ready === '1') return;
   stack.dataset.ready = '1';
   const word = stack.querySelector('.hero__word');
-  const bed = stack.querySelector('.snowbed');
-  const spray = stack.querySelector('.spray');
   const sweeper = stack.querySelector('.sweeper');
-  const lines = [...word.querySelectorAll('.hw-line')];
-  const cv = document.createElement('canvas').getContext('2d');
+  const spray = stack.querySelector('.spray');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let timer = null, busy = false;
 
-  const blobs = [];
-
-  function metrics() {
-    const cs = getComputedStyle(word);
-    const fs = parseFloat(cs.fontSize);
-    const lh = parseFloat(cs.lineHeight) || fs * 1.16;
-    cv.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-    const M = cv.measureText('Т');
-    const A = M.fontBoundingBoxAscent || fs * .8, D = M.fontBoundingBoxDescent || fs * .2;
-    return { fs, lh, A, D, ctx: cv };
-  }
-
-  function build() {
-    const base = stack.getBoundingClientRect();
-    const { fs, lh, A, D } = metrics();
-    bed.innerHTML = ''; blobs.length = 0;
-    let firstInkTop = null;
-
-    lines.forEach(lineEl => {
-      const lineBox = lineEl.getBoundingClientRect();
-      const baseline = (lineBox.top - base.top) + (lh - (A + D)) / 2 + A;
-      const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT);
-      let node;
-      while ((node = walker.nextNode())) {
-        for (let i = 0; i < node.textContent.length; i++) {
-          const ch = node.textContent[i];
-          if (!ch.trim()) continue;
-          const r = document.createRange();
-          r.setStart(node, i); r.setEnd(node, i + 1);
-          const b = r.getBoundingClientRect();
-          if (!b.width) continue;
-          const m = cv.measureText(ch);
-          const asc = m.actualBoundingBoxAscent || fs * .7;
-          const inkTop = baseline - asc;
-          if (firstInkTop === null) firstInkTop = inkTop;
-          const tall = asc > fs * .6;
-          const inkW = Math.min(b.width * .96, ((m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)) || b.width);
-          const cx = b.left - base.left + b.width / 2;
-          // 2 пухлых комка на букву: они наезжают на верхушку и чуть выступают
-          const parts = tall ? [[1, .24], [.62, .15]] : [[1, .2]];
-          parts.forEach(([k, hk], pi) => {
-            const h = Math.max(6, hk * fs) * (.9 + Math.random() * .35);
-            const w = inkW * k * (pi ? .55 : .98) * (.95 + Math.random() * .18);
-            const el = document.createElement('i');
-            el.className = 'snowpuff';
-            const left = cx - w / 2 + (pi ? (Math.random() * 2 - 1) * inkW * .2 : 0);
-            const top = inkTop - h * (pi ? .42 : .5) + (pi ? h * .22 : 0);
-            const tl = 44 + Math.random() * 12, tr = 44 + Math.random() * 12;
-            const bl = 10 + Math.random() * 16, br = 10 + Math.random() * 16;
-            el.style.cssText = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;` +
-              `border-radius:${tl.toFixed(0)}% ${tr.toFixed(0)}% ${br.toFixed(0)}% ${bl.toFixed(0)}% / 100% 100% ${(bl + 22).toFixed(0)}% ${(br + 22).toFixed(0)}%;` +
-              `--rot:${(Math.random() * 6 - 3).toFixed(1)}deg;--x:${Math.max(0, Math.min(1, (left + w / 2) / base.width)).toFixed(3)}`;
-            el.style.animationDelay = (0.75 + (left / base.width) * 1.5).toFixed(2) + 's';
-            bed.appendChild(el);
-            blobs.push(el);
-          });
-        }
-      }
-    });
-
-    // машина едет по линии снежных шапок первой строки
-    if (firstInkTop !== null) {
-      const mh = sweeper.getBoundingClientRect().height || 96;
-      sweeper.style.top = (firstInkTop - mh * .56) + 'px';
-      spray.style.top = (firstInkTop + mh * .06) + 'px';
-    }
+  function place() {
+    const sTop = stack.getBoundingClientRect().top;
+    const line = word.querySelector('.hw-line');
+    if (!line) return;
+    const fr = document.createRange();
+    fr.selectNodeContents(line);
+    const r = fr.getBoundingClientRect();
+    const mh = sweeper.offsetHeight || 96;
+    // машина едет чуть выше верхнего края букв первой строки
+    sweeper.style.top = Math.max(-14, (r.top - sTop) - mh * 0.5) + 'px';
+    spray.style.top = Math.max(0, (r.top - sTop) + mh * 0.14) + 'px';
   }
 
   function sweep(manual) {
     if (busy || reduced) return;
     busy = true;
-    build();
+    place();
     stack.classList.remove('is-cleared', 'is-regrow');
     stack.classList.add('is-swept');
-    setTimeout(() => stack.classList.add('is-cleared'), 2250);
+    setTimeout(() => stack.classList.add('is-cleared'), 2300);
     setTimeout(() => {
       stack.classList.remove('is-swept', 'is-cleared');
       stack.classList.add('is-regrow');
       setTimeout(() => stack.classList.remove('is-regrow'), 1100);
       busy = false;
       schedule();
-    }, 7600);
+    }, 7700);
     if (manual && typeof sound === 'function') sound('pop');
   }
   function schedule() {
@@ -244,8 +186,9 @@ function initHeroSnow() {
 
   stack.addEventListener('click', () => sweep(true));
   stack.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sweep(true); } });
-  addEventListener('resize', () => { clearTimeout(timer); build(); schedule(); }, { passive: true });
-  build();
+  let rt = null;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(place, 150); }, { passive: true });
+  place();
   setTimeout(() => sweep(false), 2600);
 }
 
@@ -535,8 +478,9 @@ function landingView() {
   return `<div class="hero"><div class="wrap">
     <div class="hero__badge reveal"><span class="pulse-dot"></span> внутренний сервис · Ozon Team</div>
     <div class="hero__stack reveal" id="hero-stack" data-act="hero-sweep" role="button" tabindex="0" aria-label="Расчистить снег с заголовка">
-      <h1 class="hero__word"><span class="hw-line hw-line--plain">Тайный</span><span class="hw-line hw-line--grad">Санта</span></h1>
-      <span class="snowbed" aria-hidden="true"></span>
+      <h1 class="hero__word"><span class="hw-line hw-line--plain" data-line>Тайный</span><span class="hw-line hw-line--grad" data-line>Санта</span></h1>
+      <span class="snowcap snowcap--back" aria-hidden="true"><span class="hero__word snowcap__word"><span class="hw-line hw-line--plain snowline">Тайный</span><span class="hw-line hw-line--grad snowline">Санта</span></span></span>
+      <span class="snowcap snowcap--main" aria-hidden="true"><span class="hero__word snowcap__word"><span class="hw-line hw-line--plain snowline">Тайный</span><span class="hw-line hw-line--grad snowline">Санта</span></span></span>
       <span class="spray" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
       <svg class="sweeper" viewBox="0 0 132 96" aria-hidden="true">
         <!-- кузов -->

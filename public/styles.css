@@ -753,7 +753,14 @@ body[data-theme="ozon"][data-mode="night"]::before{
   cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
 .hero__stack .hero__word{position:relative;z-index:3;margin:0}
-.hw-line{display:block;margin-left:0!important}
+.hw-line{display:block;margin-left:0!important;white-space:nowrap}
+.bl-probe{display:inline-block;width:0;height:0;vertical-align:baseline}
+.hero__word .hw-line .gl{
+  display:inline-block;position:relative;margin-left:0!important;
+  background:none!important;background-clip:border-box!important;-webkit-background-clip:border-box!important;
+  color:inherit!important;-webkit-text-fill-color:inherit!important;
+}
+.hero__word .hw-line--grad .gl{color:transparent;-webkit-text-fill-color:transparent}
 .hero__word .hw-line--plain{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--text);-webkit-text-fill-color:currentColor}
 .hw-line--grad{
   background:linear-gradient(100deg,var(--brand),var(--brand2) 55%,var(--accent));
@@ -762,26 +769,29 @@ body[data-theme="ozon"][data-mode="night"]::before{
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 
-/* снежные шапки: пухлые пятна по контуру каждой буквы */
-.snowbed{position:absolute;inset:0;z-index:4;pointer-events:none;display:block}
-.snowpuff{
-  position:absolute;display:block;
-  background:linear-gradient(180deg,#FFFFFF 0%,#F7FBFF 45%,#DDEFFF 100%);
-  box-shadow:0 7px 16px -7px rgba(130,180,255,.85),0 0 0 1px rgba(255,255,255,.45) inset;
-  transform:rotate(var(--rot));
+/* снежные шапки: белая копия букв, обрезанная сверху «рваной» кромкой */
+.snowcap{position:absolute;inset:0;z-index:4;pointer-events:none;display:block;opacity:0;transition:opacity .3s}
+.snowcap--back{z-index:2}
+.snowcap__word{
+  display:block;margin:0!important;padding:.1em 0 .02em;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;
+  /* шапка: верх букв белый, книзу кромка «тает» неровными полосами */
+  -webkit-mask-image:linear-gradient(#000 0 58%, rgba(0,0,0,.92) 66%, rgba(0,0,0,.55) 72%, transparent 82%);
+  mask-image:linear-gradient(#000 0 58%, rgba(0,0,0,.92) 66%, rgba(0,0,0,.55) 72%, transparent 82%);
 }
-.hero__stack.is-swept .snowpuff{
-  animation:snowPuffOff 1s cubic-bezier(.5,.05,.4,1) calc(.75s + var(--x) * 1.5s) both;
+.snowcap__word .hw-line{margin-left:0!important}
+.snowcap__word .gl{color:#fff!important;-webkit-text-fill-color:#fff!important;background:none!important}
+.snowcap--main .snowcap__word{filter:drop-shadow(0 4px 0 rgba(198,226,255,.85)) drop-shadow(0 14px 26px rgba(110,165,255,.4))}
+.snowcap--back .snowcap__word{
+  filter:blur(3px);
+  -webkit-mask-image:linear-gradient(#000 0 48%, rgba(0,0,0,.6) 62%, transparent 76%);
+  mask-image:linear-gradient(#000 0 48%, rgba(0,0,0,.6) 62%, transparent 76%);
 }
-.hero__stack.is-regrow .snowpuff{
-  animation:snowPuffOn .8s cubic-bezier(.2,1.5,.4,1) calc(var(--x) * .5s) both;
-}
-@keyframes snowPuffOff{
-  0%{transform:rotate(var(--rot)) translate(0,0) scale(1);opacity:1}
-  35%{transform:rotate(calc(var(--rot) + 6deg)) translate(6px,-14px) scale(.75);opacity:.9}
-  100%{transform:rotate(calc(var(--rot) + 20deg)) translate(46px,44px) scale(.25);opacity:0}
-}
-@keyframes snowPuffOn{from{opacity:0;transform:rotate(var(--rot)) translateY(-10px) scale(.55)}to{opacity:1;transform:rotate(var(--rot)) scale(1)}}
+/* снег виден только «до уборки» */
+.hero__stack:not(.is-swept):not(.is-cleared) .snowcap--main{opacity:1}
+.hero__stack:not(.is-swept):not(.is-cleared) .snowcap--back{opacity:.7}
+.hero__stack.is-swept .snowcap{opacity:1}
 
 /* брызги из-под щётки */
 .spray{position:absolute;left:0;z-index:5;pointer-events:none;width:150px;height:90px;opacity:0}
