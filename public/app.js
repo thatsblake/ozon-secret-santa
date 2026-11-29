@@ -369,6 +369,16 @@ function topbar() {
 /* ------------------------------------------------------------ landing */
 function landingView() {
   const games = S.boot?.games || [];
+  const worlds = [
+    ['ozon', '💙', 'Ozon Blue', 'linear-gradient(140deg,#03102e,#0a3fa8 55%,#5b9cff)'],
+    ['polar', '❄️', 'Полярная ночь', 'linear-gradient(140deg,#051428,#1b5e8f 60%,#8ed8ff)'],
+    ['aurora', '🌌', 'Сияние', 'linear-gradient(140deg,#04201d,#127a6a 55%,#7b6cff)'],
+    ['cosmos', '🪐', 'Космос', 'linear-gradient(140deg,#0a0526,#4a2fbe 60%,#ff6fd8)'],
+    ['cyber', '⚡', 'Киберпанк', 'linear-gradient(140deg,#180429,#b8146a 60%,#00e5ff)'],
+    ['sakura', '🌸', 'Сакура', 'linear-gradient(140deg,#23102b,#c94f86 60%,#ffb4d2)'],
+    ['gold', '✨', 'Золото', 'linear-gradient(140deg,#0c0a06,#8a6420 60%,#ffe0a0)'],
+    ['tropic', '🌴', 'Тропики', 'linear-gradient(140deg,#03191d,#0c7d77 60%,#6ee7d0)']
+  ];
   const features = [
     ['🎲', 'Полный контроль жеребьёвки', 'Ручные пары, перемешивание, авто-дозаполнение, удаление участника без сброса игры и исправление пар на ходу.'],
     ['📝', 'Анкета со своим характером', 'До 10 своих вопросов: текст, число, да/нет, один или несколько вариантов. Ответы видны всем или только Санте.'],
@@ -376,71 +386,111 @@ function landingView() {
     ['📣', 'Массовые напоминания', 'Рассылки по фильтрам: не заполнили анкету, не открыли подопечного, не отправили подарок. Личные сообщения — тоже.'],
     ['👥', 'До 3 организаторов', 'Делите заботы с коллегами, добавляйте помощников, передавайте владение игрой и удаляйте себя.'],
     ['🎨', 'Все темы оформления', '10 атмосфер от «Ozon Blue» до «Космоса» и «Сакуры», дневной и ночной режим, живые частицы.'],
-    ['🌐', 'Свой адрес игры', 'Читаемый slug вместо случайного набора букв. Поддомен company.santa.local — через ваш reverse-proxy.'],
+    ['🌐', 'Свой адрес игры', 'Читаемый slug вместо случайного набора букв — ссылку приятно отправить в рабочий чат.'],
     ['🚫', 'Умные исключения', 'Не дарить себе, супругам и коллегам из одного отдела, без взаимных пар и повторов прошлых лет.'],
     ['💬', 'Анонимный чат', 'Пишите своему Санте и подопечному, не раскрывая имён. Отдельный канал вопросов организатору.'],
-    ['🛍', 'Вишлисты и бронь', 'Карточки в стиле Ozon, цены, приоритеты, ссылки и бронирование без спойлеров для получателя.'],
+    ['🛍', 'Вишлисты и бронь', 'Карточки желаний в стиле Ozon, цены, приоритеты, ссылки и бронирование без спойлеров для получателя.'],
     ['🎁', 'Статусы подарков', '«Отправил», «Получил», прогресс команды и красивое раскрытие имён с угадыванием Санты.'],
     ['🔒', 'Без рекламы и внешних сервисов', 'Никаких аккаунтов, писем, трекеров и внешних API. Данные не покидают ваш сервер.']
   ];
-  return `<div class="hero"><div class="wrap"><div class="hero__grid">
-    <div>
-      <div class="eyebrow"><span class="spark">✦</span> ВНУТРЕННИЙ СЕРВИС · OZON TEAM <span class="spark">✦</span></div>
-      <h1>Тайный Санта<br><span class="gradient-text">для своих</span></h1>
-      <p class="lead">Жеребьёвка, вишлисты, анонимный чат и полный контроль организатора. Всё, за что другие берут деньги, — уже включено. Без регистрации и рекламы.</p>
-      <div class="hero__actions">
-        <button class="btn btn--primary" data-act="create-game">✨ Создать игру</button>
-        <button class="btn btn--glass" data-act="nav" data-to="randomizer">🎲 Быстрая жеребьёвка</button>
-        <button class="btn btn--ghost" data-act="demo-login">🪄 Посмотреть демо</button>
+  const faq = [
+    ['Что такое «Тайный Санта»?', 'Это игра с анонимным обменом подарками. Каждый участник случайно получает человека, для которого готовит подарок, а кто кому выпал — до жеребьёвки остаётся секретом. Здесь вся игра проходит онлайн: приглашения, пожелания, жеребьёвка и статусы подарков.'],
+    ['Нужна ли регистрация и почта?', 'Нет. Вы создаёте игру и получаете ссылку — коллеги заходят по ней, вписывают имя и всё. Организатору выдаётся отдельная ссылка с доступом к панели, её стоит держать при себе.'],
+    ['Сколько стоит участие?', 'Ничего. Все возможности, которые на других сервисах продают по подписке, здесь включены сразу и навсегда: темы, статистика, рассылки, несколько организаторов и свой адрес игры.'],
+    ['Можно ли не дарить подарок начальнику?', 'Да. В исключениях задаются запрещённые пары: руководитель ↔ подчинённый, супруги, один отдел. Есть «без взаимных пар» и автоматические исключения по прошлым играм — старые пары не раскрываются.'],
+    ['Что видят участники?', 'Свою анкету, карточку подопечного (если он её заполнил), вишлист, анонимный чат и общий прогресс. Чужие пары, ответы «только для Санты» и переписку других участников не видит никто, включая организатора.'],
+    ['Как проходит жеребьёвка?', 'Когда все присоединились, организатор запускает розыгрыш. Учитываются исключения и прошлые годы, при невозможности составить пары сервер подскажет, что мешает, и предложит исправить.'],
+    ['Можно ли провести игру в другой раз?', 'Да — игр может быть сколько угодно, каждая со своим адресом, датой и настройками. История и прогресс остаются в архиве.'],
+    ['Где хранятся данные?', 'На вашем сервере (или в вашем же приватном хранилище), без внешних сервисов, аналитики и рекламы. Экспорт в CSV и JSON — в панели организатора.']
+  ];
+  const stats = [
+    ['12/12', 'функций, которые обычно продают', '✦'],
+    ['10', 'тем оформления и 2 режима', '🎨'],
+    ['∞', 'участников в одной игре', '👥'],
+    ['0 ₽', 'стоимость навсегда', '💎']
+  ];
+  return `<div class="hero"><div class="wrap">
+    <div class="hero__badge reveal"><span class="pulse-dot"></span> внутренний сервис · Ozon Team</div>
+    <h1 class="hero__word reveal">Тайный<span>Санта</span></h1>
+    <p class="hero__sub reveal">Соберите команду, проведите жеребьёвку и обменяйтесь подарками. Онлайн, без регистрации, без рекламы и без подписок — всё, что обычно продают, здесь уже включено.</p>
+    <div class="hero__cta reveal">
+      <button class="btn btn--primary btn--lg magnet" data-act="create-game"><span>Создать игру «Тайный Санта»</span></button>
+      <button class="btn btn--soft btn--lg" data-act="nav" data-to="randomizer">или провести быструю жеребьёвку</button>
+    </div>
+    <div class="hero__quick reveal"><button class="linkish" data-act="demo-login">🪄 посмотреть демо без регистрации</button></div>
+
+    <div class="worlds">
+      <div class="worlds__title"><span class="spark">✨</span> Выберите свой мир</div>
+      <div class="worlds__grid">
+        ${worlds.map(([k, ic, name, bg], i) => `<button class="world tilt" data-tilt data-act="pick-landing-theme" data-theme="${k}" style="--bg:${bg};animation-delay:${i * 60}ms">
+          <span class="world__art"><span class="world__glyph">${ic}</span><span class="world__glow"></span></span>
+          <span class="world__name">${name}</span><span class="world__hint">применить</span>
+        </button>`).join('')}
       </div>
-      <div class="hero__meta">
-        <span><b>0 ₽</b> навсегда</span><span><b>∞</b> участников</span><span><b>2 мин</b> на запуск</span><span><b>10</b> тем</span>
-      </div>
+      <div class="worlds__note">Тема применяется ко всему сайту — и к игре, которую вы создадите.</div>
     </div>
-    <div class="hero__visual">
-      <div class="orb orb--1"></div><div class="orb orb--2"></div><div class="orb orb--3"></div>
-      <span class="floating-emoji" style="top:8%;left:12%">❄️</span>
-      <span class="floating-emoji" style="top:18%;right:10%;animation-delay:-1s">⭐</span>
-      <span class="floating-emoji" style="bottom:14%;right:16%;animation-delay:-2s">🎄</span>
-      <span class="floating-emoji" style="bottom:8%;left:8%;animation-delay:-3s">🍊</span>
-      <div class="gift tilt" data-tilt><div class="gift__box"></div><div class="gift__bow"></div><div class="gift__lid"></div></div>
-    </div></div>
-    <div class="trust-row">
-      <span>🔒 Без регистрации и почты</span><i>·</i><span>🚫 Без рекламы и трекеров</span><i>·</i><span>🎁 Подарки видит только Санта</span><i>·</i><span>⚡ Работает на телефоне</span>
-    </div>
-    <div class="stat-strip">
-      <div class="stat tilt" data-tilt><b>12/12</b><span>функций Premium</span><i>✦</i></div>
-      <div class="stat tilt" data-tilt><b>10</b><span>тем оформления</span><i>🎨</i></div>
-      <div class="stat tilt" data-tilt><b>∞</b><span>участников в игре</span><i>👥</i></div>
-      <div class="stat tilt" data-tilt><b><s style="opacity:.45;font-size:18px">990 ₽</s> 0 ₽</b><span>за сезон</span><i>💎</i></div>
-    </div>
-    ${games.length ? `<div class="card mt32"><div class="between"><div><h3>Ваши игры</h3><p class="small muted mt8">Все игры живут на этом сервере</p></div>
-      <button class="btn btn--glass btn--sm" data-act="create-game">＋ Новая игра</button></div>
-      <div class="grid grid--3 mt16">${games.map(g => `<div class="person" data-act="open-game" data-slug="${esc(g.slug)}" style="cursor:pointer">
-        <div class="avatar" style="font-size:22px">${THEME_INFO[g.theme]?.[0] || '🎁'}</div>
-        <div style="min-width:0"><b>${esc(g.title)}</b><small>${g.count} участников · ${g.drawn ? 'пары распределены' : 'ждём жеребьёвку'}${g.demo ? ' · демо' : ''}</small></div></div>`).join('')}</div></div>` : ''}
   </div></div>
 
   <div class="section"><div class="wrap">
-    <div class="section__head">
-      <div class="eyebrow"><span class="spark">✦</span> ВСЁ СРАЗУ, БЕЗ ДОПЛАТ</div>
-      <h2>Всё, что нужно <span class="gold-text">для идеального обмена</span></h2>
+    <div class="section__head center">
+      <div class="eyebrow"><span class="spark">✦</span> КАК ЭТО РАБОТАЕТ</div>
+      <h2>Три шага до <span class="gradient-text">обмена подарками</span></h2>
+      <p class="lead mt12">Управляйте всей игрой из кабинета организатора: приглашайте участников, задавайте бюджет и исключения, распределяйте пары и следите за подготовкой подарков.</p>
+    </div>
+    <div class="steps steps--num">
+      <div class="step reveal"><span class="step__num">1</span><div class="step__ic">🪄</div>
+        <h3>Создайте свою игру</h3><p>Название, бюджет подарка, дата вручения, свои вопросы анкеты. Если планы поменяются — настройки можно изменить позже.</p></div>
+      <div class="step reveal"><span class="step__num">2</span><div class="step__ic">🔗</div>
+        <h3>Проведите жеребьёвку</h3><p>Пригласите участников по ссылке. Когда все заполнят карточки, настройте исключения и запустите розыгрыш — каждый лично узнает своего человека.</p></div>
+      <div class="step reveal"><span class="step__num">3</span><div class="step__ic">🎁</div>
+        <h3>Следите за игрой</h3><p>Статусы участников, напоминания, ответы в чате и финальное раскрытие имён — чтобы все успели подготовить и отправить подарки.</p></div>
+    </div>
+  </div></div>
+
+  <div class="section section--stats"><div class="wrap">
+    <div class="section__head center"><div class="eyebrow">ЦИФРЫ</div><h2>Всё серьёзно, <span class="gold-text">но бесплатно</span></h2></div>
+    <div class="stat-strip stat-strip--big">
+      ${stats.map(([b, t, i], n) => `<div class="stat tilt reveal" data-tilt style="animation-delay:${n * 80}ms"><b>${b}</b><span>${t}</span><i>${i}</i></div>`).join('')}
+    </div>
+  </div></div>
+
+  <div class="section"><div class="wrap">
+    <div class="section__head center">
+      <div class="eyebrow"><span class="spark">✦</span> ВСЁ СРАЗУ</div>
+      <h2>Всё, что нужно <span class="gradient-text">для идеального обмена</span></h2>
       <p class="lead mt12">Двенадцать возможностей, которые обычно продают по отдельности, — здесь просто работают.</p>
     </div>
-    <div class="grid grid--4">${features.map(([ic, title, text], i) => `<div class="feature tilt" data-tilt><div class="feature__glow"></div>
+    <div class="grid grid--4">${features.map(([ic, title, text]) => `<div class="feature tilt reveal" data-tilt><div class="feature__glow"></div>
       <span class="feature__tag">включено</span><div class="feature__icon">${ic}</div>
       <h3>${title}</h3><p>${text}</p></div>`).join('')}</div>
   </div></div>
 
+  ${games.length ? `<div class="section"><div class="wrap"><div class="card reveal"><div class="between"><div><h3>Ваши игры</h3><p class="small muted mt8">Все игры живут на этом сервере</p></div>
+      <button class="btn btn--glass btn--sm" data-act="create-game">＋ Новая игра</button></div>
+      <div class="grid grid--3 mt16">${games.map(g => `<div class="person" data-act="open-game" data-slug="${esc(g.slug)}" style="cursor:pointer">
+        <div class="avatar" style="font-size:22px">${THEME_INFO[g.theme]?.[0] || '🎁'}</div>
+        <div style="min-width:0"><b>${esc(g.title)}</b><small>${g.count} участников · ${g.drawn ? 'пары распределены' : 'ждём жеребьёвку'}${g.demo ? ' · демо' : ''}</small></div></div>`).join('')}</div></div></div></div>` : ''}
+
   <div class="section"><div class="wrap">
-    <div class="section__head"><div class="eyebrow">КАК ЭТО РАБОТАЕТ</div><h2>Три шага до <span class="gradient-text">магии</span></h2></div>
-    <div class="steps">
-      <div class="step"><div class="step__ic">🪄</div><h3>Создайте игру</h3><p class="small muted">Название, бюджет, дата вручения, тема оформления и свои вопросы анкеты. Всё можно поменять позже.</p></div>
-      <div class="step"><div class="step__ic">🔗</div><h3>Позовите команду</h3><p class="small muted">Одна ссылка — и каждый заходит без пароля и почты, заполняет анкету и вишлист. Новички встраиваются в пары автоматически.</p></div>
-      <div class="step"><div class="step__ic">🎁</div><h3>Проведите жеребьёвку</h3><p class="small muted">Исключения, ручные пары, перемешивание, анонимный чат, статусы и финальное раскрытие имён с конфетти.</p></div>
+    <div class="section__head center"><div class="eyebrow">ФОРМАТЫ</div><h2>Под любой <span class="gold-text">коллектив</span></h2>
+      <p class="lead mt12">Один и тот же движок — разные правила и настроение.</p></div>
+    <div class="grid grid--3">
+      <div class="format tilt reveal" data-tilt><span class="format__ic">💼</span><h3>Для коллег</h3><p>Исключения по отделам и руководителям, бюджет в рублях, общий чат и напоминания в рабочий чат.</p><button class="linkish" data-act="create-game">Создать →</button></div>
+      <div class="format tilt reveal" data-tilt><span class="format__ic">👨‍👩‍👧</span><h3>Для семьи</h3><p>Без взаимных пар, вишлисты с размерами и ссылками, роли Santa — для детей и взрослых.</p><button class="linkish" data-act="create-game">Создать →</button></div>
+      <div class="format tilt reveal" data-tilt><span class="format__ic">🎓</span><h3>Для класса и друзей</h3><p>Быстрая жеребьёвка на 5–50 человек, простые карточки желаний и угадывание Санты.</p><button class="linkish" data-act="nav" data-to="randomizer">Быстрая жеребьёвка →</button></div>
     </div>
-    <div class="banner mt24"><div><h2>Готовы обменяться подарками?</h2><p class="lead mt8" style="max-width:620px">Создайте игру за минуту, отправьте одну ссылку команде — жеребьёвка, вишлисты и анонимный чат уже внутри.</p></div>
-      <div class="row"><button class="btn btn--primary" data-act="create-game">Начать ✨</button></div></div>
+  </div></div>
+
+  <div class="section"><div class="wrap">
+    <div class="section__head center"><div class="eyebrow">ВОПРОСЫ И ОТВЕТЫ</div><h2>Частые <span class="gradient-text">вопросы</span></h2></div>
+    <div class="faq">
+      ${faq.map(([q, a], i) => `<details class="faq__item reveal"${i === 0 ? ' open' : ''}><summary>${q}<span class="faq__chev">▾</span></summary><div class="faq__body">${a}</div></details>`).join('')}
+    </div>
+  </div></div>
+
+  <div class="section"><div class="wrap">
+    <div class="banner reveal"><div><h2>Готовы обменяться подарками?</h2><p class="lead mt8" style="max-width:620px">Создайте игру за минуту, отправьте одну ссылку команде — жеребьёвка, вишлисты и анонимный чат уже внутри.</p></div>
+      <div class="row"><button class="btn btn--primary btn--lg magnet" data-act="create-game"><span>Начать ✨</span></button></div></div>
   </div></div>
 
   <div class="footer"><div class="wrap between">
@@ -449,7 +499,6 @@ function landingView() {
   </div></div>`;
 }
 
-/* ---------------------------------------------------------- randomizer */
 function randomizerView() {
   const r = S.rnd;
   let result = '';
@@ -1084,12 +1133,23 @@ function adminSettings() {
 }
 
 /* --------------------------------------------------------------- render */
+function observeReveals() {
+  const els = $$('.reveal');
+  if (!els.length) return;
+  if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('is-in')); return; }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
+  els.forEach((el, i) => { el.style.transitionDelay = Math.min(i * 45, 400) + 'ms'; io.observe(el); });
+}
+
 function render() {
   let html = '';
   if (S.route === 'landing') html = topbar() + landingView();
   else if (S.route === 'randomizer') html = topbar() + randomizerView();
   else html = gameView();
   app().innerHTML = html;
+  observeReveals();
   if (S.view === 'chat') {
     const b = document.getElementById('chat-body'); if (b) b.scrollTop = b.scrollHeight;
   }
@@ -1098,6 +1158,13 @@ function render() {
 /* --------------------------------------------------------------- actions */
 const ACT = {
   'nav': el => { S.view = 'home'; go(el.dataset.to); },
+  'pick-landing-theme': el => {
+    const theme = el.dataset.theme;
+    applyTheme(theme, document.body.dataset.mode);
+    $$('.world').forEach(x => x.classList.toggle('world--active', x.dataset.theme === theme));
+    sparkles(el, 14); sound();
+    toast(`Тема «${THEME_INFO[theme]?.[1] || theme}» включена ✨`);
+  },
   'open-game': el => go('g/' + el.dataset.slug),
   'view': el => { S.view = el.dataset.view; render(); },
   'admin-tab': el => { S.adminTab = el.dataset.tab; S.view = 'admin'; render(); },
