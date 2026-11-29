@@ -169,3 +169,16 @@ DATA_SYNC_MS     = 15000
 `.github/workflows/ci.yml` через веб-интерфейс GitHub (Add file → Create new file → вставьте путь).
 Автоматическая заливка по токену без scope `workflow` GitHub-ом запрещена — поэтому файл
 пока лежит вне `.github/`, на деплой это не влияет.
+
+## Если onrender.com не открывается (РФ)
+
+Render режется по IP — домен на Render не помогает. Прокси на Cloudflare:
+
+| Вариант | Что загрузить | Адрес |
+| --- | --- | --- |
+| Cloudflare Pages | `edge/pages/_worker.js` в корень деплоя | `https://<проект>.pages.dev` |
+| Cloudflare Worker | код из `edge/worker.js` | `https://<имя>.<поддомен>.workers.dev` |
+
+Пустой Pages-проект без `_worker.js` отдаёт **404** — это не ошибка нашего приложения.
+Backend (API) остаётся на Render и доступен через тот же домен: `/api/*`.
+Сменить origin: переменная окружения `ORIGIN`.

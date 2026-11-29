@@ -132,3 +132,23 @@ npm test          # 26 сценариев API (при запущенном се�
 ---
 
 Сделано для своих. С Рождеством и Новым годом ❄️
+
+## Доступ из России и адрес сайта
+
+`*.onrender.com` в РФ блокируется по IP, поэтому основной адрес — через Cloudflare
+(он в России работает). Два варианта, оба бесплатные:
+
+**A. Cloudflare Pages (адрес вида `https://<проект>.pages.dev`)**
+В корне загружаемых файлов должен лежать `_worker.js` (готовый файл: `edge/pages/_worker.js`).
+Тогда Pages проксирует все запросы на Render, включая `/api/*` и SSE. Пустой проект без
+этого файла отдаёт 404.
+
+**B. Cloudflare Worker (`https://<имя>.<поддомен>.workers.dev`)**
+Файл `edge/worker.js` → Workers & Pages → Create Worker → вставить код → Deploy.
+
+Адрес backend'а задаётся переменной окружения `ORIGIN` (по умолчанию
+`https://ozon-secret-santa.onrender.com`).
+
+API — это тот же самый адрес: `https://<ваш-адрес>/api/...`
+(например `/api/health`, `/api/bootstrap`, `/api/games/<slug>`); отдельного API-домена нет.
+Проверка: `https://<ваш-адрес>/api/health` должен вернуть JSON с `"ok": true`.
