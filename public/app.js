@@ -138,6 +138,117 @@ function sound(kind = 'click') {
   } catch (_) {}
 }
 
+/* ------------------------------------------------- snow на буквах героя */
+function initHeroSnow() {
+  const stack = document.getElementById('hero-stack');
+  if (!stack || stack.dataset.ready === '1') return;
+  stack.dataset.ready = '1';
+  const word = stack.querySelector('.hero__word');
+  const bed = stack.querySelector('.snowbed');
+  const spray = stack.querySelector('.spray');
+  const sweeper = stack.querySelector('.sweeper');
+  const lines = [...word.querySelectorAll('.hw-line')];
+  const cv = document.createElement('canvas').getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let timer = null, busy = false;
+
+  const blobs = [];
+
+  function metrics() {
+    const cs = getComputedStyle(word);
+    const fs = parseFloat(cs.fontSize);
+    const lh = parseFloat(cs.lineHeight) || fs * 1.16;
+    cv.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+    const M = cv.measureText('Т');
+    const A = M.fontBoundingBoxAscent || fs * .8, D = M.fontBoundingBoxDescent || fs * .2;
+    return { fs, lh, A, D, ctx: cv };
+  }
+
+  function build() {
+    const base = stack.getBoundingClientRect();
+    const { fs, lh, A, D } = metrics();
+    bed.innerHTML = ''; blobs.length = 0;
+    let firstInkTop = null;
+
+    lines.forEach(lineEl => {
+      const lineBox = lineEl.getBoundingClientRect();
+      const baseline = (lineBox.top - base.top) + (lh - (A + D)) / 2 + A;
+      const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        for (let i = 0; i < node.textContent.length; i++) {
+          const ch = node.textContent[i];
+          if (!ch.trim()) continue;
+          const r = document.createRange();
+          r.setStart(node, i); r.setEnd(node, i + 1);
+          const b = r.getBoundingClientRect();
+          if (!b.width) continue;
+          const m = cv.measureText(ch);
+          const asc = m.actualBoundingBoxAscent || fs * .7;
+          const inkTop = baseline - asc;
+          if (firstInkTop === null) firstInkTop = inkTop;
+          const tall = asc > fs * .6;
+          const inkW = Math.min(b.width * .96, ((m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)) || b.width);
+          const cx = b.left - base.left + b.width / 2;
+          // 2 пухлых комка на букву: они наезжают на верхушку и чуть выступают
+          const parts = tall ? [[1, .24], [.62, .15]] : [[1, .2]];
+          parts.forEach(([k, hk], pi) => {
+            const h = Math.max(6, hk * fs) * (.9 + Math.random() * .35);
+            const w = inkW * k * (pi ? .55 : .98) * (.95 + Math.random() * .18);
+            const el = document.createElement('i');
+            el.className = 'snowpuff';
+            const left = cx - w / 2 + (pi ? (Math.random() * 2 - 1) * inkW * .2 : 0);
+            const top = inkTop - h * (pi ? .42 : .5) + (pi ? h * .22 : 0);
+            const tl = 44 + Math.random() * 12, tr = 44 + Math.random() * 12;
+            const bl = 10 + Math.random() * 16, br = 10 + Math.random() * 16;
+            el.style.cssText = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;` +
+              `border-radius:${tl.toFixed(0)}% ${tr.toFixed(0)}% ${br.toFixed(0)}% ${bl.toFixed(0)}% / 100% 100% ${(bl + 22).toFixed(0)}% ${(br + 22).toFixed(0)}%;` +
+              `--rot:${(Math.random() * 6 - 3).toFixed(1)}deg;--x:${Math.max(0, Math.min(1, (left + w / 2) / base.width)).toFixed(3)}`;
+            el.style.animationDelay = (0.75 + (left / base.width) * 1.5).toFixed(2) + 's';
+            bed.appendChild(el);
+            blobs.push(el);
+          });
+        }
+      }
+    });
+
+    // машина едет по линии снежных шапок первой строки
+    if (firstInkTop !== null) {
+      const mh = sweeper.getBoundingClientRect().height || 96;
+      sweeper.style.top = (firstInkTop - mh * .56) + 'px';
+      spray.style.top = (firstInkTop + mh * .06) + 'px';
+    }
+  }
+
+  function sweep(manual) {
+    if (busy || reduced) return;
+    busy = true;
+    build();
+    stack.classList.remove('is-cleared', 'is-regrow');
+    stack.classList.add('is-swept');
+    setTimeout(() => stack.classList.add('is-cleared'), 2250);
+    setTimeout(() => {
+      stack.classList.remove('is-swept', 'is-cleared');
+      stack.classList.add('is-regrow');
+      setTimeout(() => stack.classList.remove('is-regrow'), 1100);
+      busy = false;
+      schedule();
+    }, 7600);
+    if (manual && typeof sound === 'function') sound('pop');
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (reduced) return;
+    timer = setTimeout(() => sweep(false), 5400);
+  }
+
+  stack.addEventListener('click', () => sweep(true));
+  stack.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sweep(true); } });
+  addEventListener('resize', () => { clearTimeout(timer); build(); schedule(); }, { passive: true });
+  build();
+  setTimeout(() => sweep(false), 2600);
+}
+
 /* -------------------------------------------------------------- particles */
 function initParticles() {
   const cv = $('#particles'), ctx = cv.getContext('2d');
@@ -422,9 +533,45 @@ function landingView() {
     ['0 ₽', 'стоимость навсегда', '💎']
   ];
   return `<div class="hero"><div class="wrap">
-    <img class="hero__art reveal" src="/img/xmas/hero-gift.webp" alt="Подарок, ёлка и мандарин" width="900" height="491" fetchpriority="high">
     <div class="hero__badge reveal"><span class="pulse-dot"></span> внутренний сервис · Ozon Team</div>
-    <h1 class="hero__word reveal">Тайный<span>Санта</span></h1>
+    <div class="hero__stack reveal" id="hero-stack" data-act="hero-sweep" role="button" tabindex="0" aria-label="Расчистить снег с заголовка">
+      <h1 class="hero__word"><span class="hw-line hw-line--plain">Тайный</span><span class="hw-line hw-line--grad">Санта</span></h1>
+      <span class="snowbed" aria-hidden="true"></span>
+      <span class="spray" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <svg class="sweeper" viewBox="0 0 132 96" aria-hidden="true">
+        <!-- кузов -->
+        <rect x="24" y="44" width="66" height="30" rx="11" fill="#0071FF"/>
+        <rect x="24" y="44" width="66" height="13" rx="6.5" fill="#3D93FF"/>
+        <rect x="72" y="34" width="26" height="24" rx="7" fill="#EAF3FF"/>
+        <rect x="76" y="38" width="18" height="12" rx="4" fill="#0B2E6F" opacity=".85"/>
+        <!-- мигалка -->
+        <rect x="80" y="27" width="12" height="7" rx="3.5" fill="#FFB020"/>
+        <circle class="sweeper__lamp" cx="86" cy="24.5" r="4.2" fill="#FF7A00"/>
+        <!-- отвал сбоку -->
+        <path d="M12 66h14l6 16H16a5 5 0 0 1-5-5V71a5 5 0 0 1 1-5z" fill="#F1F6FF" stroke="#0B2E6F" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M14 57c3-4 8-4 11 0 3-4 8-4 11 0v9H14z" fill="#FFFFFF"/>
+        <!-- корпус щётки -->
+        <rect x="26" y="72" width="40" height="9" rx="4.5" fill="#0B2E6F"/>
+        <!-- колёса -->
+        <g class="sweeper__wheel" style="transform-origin:38px 78px">
+          <circle cx="38" cy="78" r="10.5" fill="#12203F"/>
+          <circle cx="38" cy="78" r="4" fill="#FFD28A"/>
+          <path d="M38 68.5v19M28.5 78h19" stroke="#8FB3FF" stroke-width="2"/>
+        </g>
+        <g class="sweeper__wheel" style="transform-origin:78px 80px">
+          <circle cx="78" cy="80" r="8" fill="#12203F"/>
+          <circle cx="78" cy="80" r="3" fill="#FFD28A"/>
+          <path d="M78 73v14M71 80h14" stroke="#8FB3FF" stroke-width="1.8"/>
+        </g>
+        <!-- вращающаяся щётка -->
+        <g class="sweeper__brush" style="transform-origin:14px 74px">
+          <circle cx="14" cy="74" r="9" fill="#FFFFFF" stroke="#0B2E6F" stroke-width="2.4"/>
+          <path d="M14 65v18M5 74h18M8 68l12 12M20 68 8 80" stroke="#9CC0FF" stroke-width="2.2"/>
+        </g>
+        <rect x="92" y="52" width="12" height="5" rx="2.5" fill="#FF2D72"/>
+      </svg>
+    </div>
+    <span class="hero__hint">Клик по заголовку — <b>снегоуборщик</b> расчистит буквы ❄️</span>
     <p class="hero__sub reveal">Соберите команду, проведите жеребьёвку и обменяйтесь подарками. Онлайн, без регистрации, без рекламы и без подписок — всё, что обычно продают, здесь уже включено.</p>
     <div class="hero__cta reveal">
       <button class="btn btn--primary btn--lg magnet" data-act="create-game"><span>Создать игру «Тайный Санта»</span></button>
@@ -1243,6 +1390,7 @@ function render() {
   else html = gameView();
   app().innerHTML = html;
   observeReveals();
+  if (S.route === 'landing') initHeroSnow();
   if (S.view === 'chat') {
     const b = document.getElementById('chat-body'); if (b) b.scrollTop = b.scrollHeight;
   }
@@ -1442,6 +1590,7 @@ const ACT = {
   },
   'chat-tab': el => { S.chatTab = el.dataset.tab; render(); },
   'mini-profile': () => miniProfile(),
+  'hero-sweep': () => document.getElementById('hero-stack')?.click(),
   'mini-close': () => { const el = document.getElementById('mini-profile'); if (el) el.remove(); },
   'open-anketa': el => {
     const st = S.state; if (!st) return;

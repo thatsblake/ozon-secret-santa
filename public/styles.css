@@ -745,19 +745,110 @@ body[data-theme="ozon"][data-mode="night"]::before{
    FEATURE PASS — вишлист-карточки, каталог подарков, анкета, мини-профиль
    ===================================================================== */
 
-/* --- герой: новогодняя иллюстрация --- */
-.hero__art{
-  display:block;width:min(760px,100%);height:auto;margin:0 auto 8px;border-radius:24px;
-  box-shadow:0 40px 90px -50px rgba(10,40,90,.75);
-  animation:artIn .9s cubic-bezier(.2,.8,.3,1) both;
+/* --- герой: снежные шапки на буквах + снегоуборщик --- */
+.hero{overflow-x:clip}
+.hero__stack{
+  position:relative;display:inline-block;isolation:isolate;
+  padding:.04em .08em .08em;max-width:100%;margin-top:26px;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
-@keyframes artIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
-body[data-mode="night"] .hero__art{box-shadow:0 40px 100px -50px rgba(0,0,0,.9)}
+.hero__stack .hero__word{position:relative;z-index:3;margin:0}
+.hw-line{display:block;margin-left:0!important}
+.hero__word .hw-line--plain{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--text);-webkit-text-fill-color:currentColor}
+.hw-line--grad{
+  background:linear-gradient(100deg,var(--brand),var(--brand2) 55%,var(--accent));
+  background-size:100% 100%;
+  background-repeat:no-repeat;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+
+/* снежные шапки: пухлые пятна по контуру каждой буквы */
+.snowbed{position:absolute;inset:0;z-index:4;pointer-events:none;display:block}
+.snowpuff{
+  position:absolute;display:block;
+  background:linear-gradient(180deg,#FFFFFF 0%,#F7FBFF 45%,#DDEFFF 100%);
+  box-shadow:0 7px 16px -7px rgba(130,180,255,.85),0 0 0 1px rgba(255,255,255,.45) inset;
+  transform:rotate(var(--rot));
+}
+.hero__stack.is-swept .snowpuff{
+  animation:snowPuffOff 1s cubic-bezier(.5,.05,.4,1) calc(.75s + var(--x) * 1.5s) both;
+}
+.hero__stack.is-regrow .snowpuff{
+  animation:snowPuffOn .8s cubic-bezier(.2,1.5,.4,1) calc(var(--x) * .5s) both;
+}
+@keyframes snowPuffOff{
+  0%{transform:rotate(var(--rot)) translate(0,0) scale(1);opacity:1}
+  35%{transform:rotate(calc(var(--rot) + 6deg)) translate(6px,-14px) scale(.75);opacity:.9}
+  100%{transform:rotate(calc(var(--rot) + 20deg)) translate(46px,44px) scale(.25);opacity:0}
+}
+@keyframes snowPuffOn{from{opacity:0;transform:rotate(var(--rot)) translateY(-10px) scale(.55)}to{opacity:1;transform:rotate(var(--rot)) scale(1)}}
+
+/* брызги из-под щётки */
+.spray{position:absolute;left:0;z-index:5;pointer-events:none;width:150px;height:90px;opacity:0}
+.spray i{
+  position:absolute;bottom:0;left:0;width:9px;height:9px;border-radius:50%;
+  background:#fff;box-shadow:0 0 10px rgba(190,220,255,.95);opacity:0;
+}
+.hero__stack.is-swept .spray{animation:sprayLife 2.3s linear .75s both}
+.hero__stack.is-swept .spray i{animation:sprayUp var(--t) ease-out calc(.75s + var(--dl)) infinite}
+@keyframes sprayLife{0%{opacity:1}92%{opacity:1}100%{opacity:0}}
+@keyframes sprayUp{
+  0%{opacity:0;transform:translate(0,0) scale(.4)}
+  25%{opacity:.95}
+  100%{opacity:0;transform:translate(var(--sx),var(--sy)) scale(1.1)}
+}
+.spray i:nth-child(1){--sx:52px;--sy:-46px;--t:.72s;--dl:0s;width:11px;height:11px}
+.spray i:nth-child(2){--sx:78px;--sy:-22px;--t:.62s;--dl:.12s}
+.spray i:nth-child(3){--sx:40px;--sy:-62px;--t:.85s;--dl:.24s;width:7px;height:7px}
+.spray i:nth-child(4){--sx:92px;--sy:-38px;--t:.7s;--dl:.36s}
+.spray i:nth-child(5){--sx:64px;--sy:-54px;--t:.9s;--dl:.48s;width:6px;height:6px}
+.spray i:nth-child(6){--sx:104px;--sy:-14px;--t:.66s;--dl:.6s;width:8px;height:8px}
+
+/* сам снегоуборщик */
+.sweeper{
+  position:absolute;z-index:6;left:-26%;top:0;width:clamp(96px,12.5vw,164px);height:auto;
+  opacity:0;pointer-events:none;transform:translateY(.1em) scale(.9);
+  filter:drop-shadow(0 14px 18px rgba(6,18,52,.45));
+}
+.hero__stack.is-swept .sweeper{animation:sweepAcross 2.3s cubic-bezier(.45,.05,.3,1) .75s both}
+.hero__stack.is-swept .sweeper__wheel{animation:wheelSpin .5s linear infinite}
+.hero__stack.is-swept .sweeper__brush{animation:brushSpin .35s linear infinite}
+.hero__stack.is-swept .sweeper__lamp{animation:lampFlash .42s steps(2,end) infinite}
+@keyframes sweepAcross{
+  0%{left:-24%;opacity:0;transform:translateY(.16em) scale(.86) rotate(-2deg)}
+  7%{opacity:1}
+  18%{transform:translateY(.1em) scale(1) rotate(0)}
+  52%{left:46%;transform:translateY(.16em) scale(.97) rotate(-.7deg)}
+  80%{transform:translateY(.09em) scale(1) rotate(0)}
+  94%{opacity:1}
+  100%{left:112%;opacity:0;transform:translateY(.16em) scale(.86) rotate(1.5deg)}
+}
+@keyframes wheelSpin{to{transform:rotate(360deg)}}
+@keyframes brushSpin{to{transform:rotate(-360deg)}}
+@keyframes lampFlash{50%{opacity:.15}}
+
+/* короткий блик, когда снег счищен */
+.hero__stack.is-cleared .hw-line{animation:heroPop .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes heroPop{0%{transform:none}40%{transform:translateY(-3px) scale(1.012)}100%{transform:none}}
+
+/* подсказка */
+.hero__hint{
+  display:block;margin-top:10px;text-align:center;font-size:11.5px;font-weight:700;letter-spacing:.02em;
+  color:var(--muted);opacity:.72;
+}
+.hero__hint b{color:var(--brand)}
+
+@media(prefers-reduced-motion:reduce){
+  .snowbed,.spray,.sweeper,.hero__hint{display:none}
+}
+}
 
 /* --- сцена перед FAQ --- */
 .scene{position:relative;border-radius:26px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
-.scene img{display:block;width:100%;height:auto;transform:scale(1.02);animation:sceneFloat 14s ease-in-out infinite alternate}
-@keyframes sceneFloat{from{transform:scale(1.02) translateY(0)}to{transform:scale(1.06) translateY(-8px)}}
+.scene img{display:block;width:100%;height:auto;transform:none;animation:none}
+.scene::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 120%,rgba(4,10,28,.5),transparent 60%)}
+.scene__overlay{z-index:1}
 .scene__overlay{
   position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;
   padding:clamp(20px,4vw,48px);background:linear-gradient(90deg,rgba(4,10,28,.82),rgba(4,10,28,.25) 60%,transparent);
