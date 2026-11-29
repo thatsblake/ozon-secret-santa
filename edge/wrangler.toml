@@ -1,0 +1,7 @@
+name = "ozon-santa"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Адрес приложения, которое проксируем (Render).
+[vars]
+ORIGIN = "https://ozon-secret-santa.onrender.com"

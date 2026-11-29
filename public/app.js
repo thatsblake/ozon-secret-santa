@@ -386,15 +386,15 @@ function landingView() {
   return `<div class="hero"><div class="wrap"><div class="hero__grid">
     <div>
       <div class="eyebrow"><span class="spark">✦</span> ВНУТРЕННИЙ СЕРВИС · OZON TEAM <span class="spark">✦</span></div>
-      <h1>Тайный Санта,<br><span class="gradient-text">который не просит денег</span></h1>
-      <p class="lead">Всё, что на других сайтах лежит за Premium, здесь включено сразу. Создайте игру за минуту, пригласите команду по ссылке и проведите жеребьёвку — без регистрации, рекламы и третьих лиц.</p>
+      <h1>Тайный Санта<br><span class="gradient-text">для своей команды</span></h1>
+      <p class="lead">Жеребьёвка, вишлисты, анонимный чат и полный контроль организатора. Всё, за что другие берут деньги, — уже включено. Без регистрации и рекламы.</p>
       <div class="hero__actions">
         <button class="btn btn--primary" data-act="create-game">✨ Создать игру</button>
         <button class="btn btn--glass" data-act="nav" data-to="randomizer">🎲 Быстрая жеребьёвка</button>
         <button class="btn btn--ghost" data-act="demo-login">🪄 Посмотреть демо</button>
       </div>
       <div class="hero__meta">
-        <span><b>0 ₽</b> навсегда</span><span><b>∞</b> участников</span><span><b>0</b> внешних запросов</span><span><b>2 мин</b> на запуск</span>
+        <span><b>0 ₽</b> навсегда</span><span><b>∞</b> участников</span><span><b>2 мин</b> на запуск</span><span><b>10</b> тем</span>
       </div>
     </div>
     <div class="hero__visual">
@@ -405,6 +405,9 @@ function landingView() {
       <span class="floating-emoji" style="bottom:8%;left:8%;animation-delay:-3s">🍊</span>
       <div class="gift tilt" data-tilt><div class="gift__box"></div><div class="gift__bow"></div><div class="gift__lid"></div></div>
     </div></div>
+    <div class="trust-row">
+      <span>🔒 Без регистрации и почты</span><i>·</i><span>🚫 Без рекламы и трекеров</span><i>·</i><span>🎁 Подарки видит только Санта</span><i>·</i><span>⚡ Работает на телефоне</span>
+    </div>
     <div class="stat-strip">
       <div class="stat tilt" data-tilt><b>12/12</b><span>функций Premium</span><i>✦</i></div>
       <div class="stat tilt" data-tilt><b>10</b><span>тем оформления</span><i>🎨</i></div>
@@ -421,20 +424,20 @@ function landingView() {
   <div class="section"><div class="wrap">
     <div class="section__head">
       <div class="eyebrow"><span class="spark">✦</span> ВСЁ СРАЗУ, БЕЗ ДОПЛАТ</div>
-      <h2>Премиум-функции? <span class="gold-text">Уже включены.</span></h2>
-      <p class="lead mt12">На стороннем сервисе это стоит от 390 до 990 ₽ за сезон. У нас — просто потому, что сервер ваш и платить некому.</p>
+      <h2>Всё, что нужно <span class="gold-text">для идеального обмена</span></h2>
+      <p class="lead mt12">Двенадцать возможностей, которые обычно продают по отдельности, — здесь просто работают.</p>
     </div>
-    <div class="grid grid--4">${features.map(([ic, title, text]) => `<div class="feature tilt" data-tilt><div class="feature__glow"></div>
-      <div class="feature__price"><s>990 ₽</s> 0 ₽</div><div class="feature__icon">${ic}</div>
+    <div class="grid grid--4">${features.map(([ic, title, text], i) => `<div class="feature tilt" data-tilt><div class="feature__glow"></div>
+      <span class="feature__tag">включено</span><div class="feature__icon">${ic}</div>
       <h3>${title}</h3><p>${text}</p></div>`).join('')}</div>
   </div></div>
 
   <div class="section"><div class="wrap">
     <div class="section__head"><div class="eyebrow">КАК ЭТО РАБОТАЕТ</div><h2>Три шага до <span class="gradient-text">магии</span></h2></div>
     <div class="steps">
-      <div class="step"><div style="font-size:26px">🪄</div><h3>Создайте игру</h3><p class="small muted">Название, бюджет, дата вручения, тема оформления и свои вопросы анкеты. Всё можно поменять позже.</p></div>
-      <div class="step"><div style="font-size:26px">🔗</div><h3>Позовите команду</h3><p class="small muted">Одна ссылка — и каждый заходит без пароля и почты, заполняет анкету и вишлист. Новички встраиваются в пары автоматически.</p></div>
-      <div class="step"><div style="font-size:26px">🎁</div><h3>Проведите жеребьёвку</h3><p class="small muted">Исключения, ручные пары, перемешивание, анонимный чат, статусы и финальное раскрытие имён с конфетти.</p></div>
+      <div class="step"><div class="step__ic">🪄</div><h3>Создайте игру</h3><p class="small muted">Название, бюджет, дата вручения, тема оформления и свои вопросы анкеты. Всё можно поменять позже.</p></div>
+      <div class="step"><div class="step__ic">🔗</div><h3>Позовите команду</h3><p class="small muted">Одна ссылка — и каждый заходит без пароля и почты, заполняет анкету и вишлист. Новички встраиваются в пары автоматически.</p></div>
+      <div class="step"><div class="step__ic">🎁</div><h3>Проведите жеребьёвку</h3><p class="small muted">Исключения, ручные пары, перемешивание, анонимный чат, статусы и финальное раскрытие имён с конфетти.</p></div>
     </div>
     <div class="banner mt24"><div><h2>Готовы обменяться подарками?</h2><p class="lead mt8" style="max-width:620px">Создайте игру за минуту, отправьте одну ссылку команде — жеребьёвка, вишлисты и анонимный чат уже внутри.</p></div>
       <div class="row"><button class="btn btn--primary" data-act="create-game">Начать ✨</button></div></div>

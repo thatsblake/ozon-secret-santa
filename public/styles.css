@@ -459,3 +459,122 @@ body[data-mode="day"] .input,body[data-theme="frost"] .input,body[data-mode="day
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   #particles{display:none}
 }
+
+/* =====================================================================
+   REFINEMENT PASS — глубина, воздух, аккуратные детали
+   ===================================================================== */
+:root{
+  --ring:0 0 0 1px rgba(255,255,255,.06);
+  --lift:0 18px 48px -18px rgba(0,0,0,.65);
+  --grad-brand:linear-gradient(135deg,var(--brand),var(--brand2));
+}
+
+/* мягкое «дыхание» фона: два больших радиальных пятна вместо плоского цвета */
+body::before{
+  content:'';position:fixed;inset:-10% -10% auto -10%;height:120vh;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(60% 50% at 18% 8%, color-mix(in srgb,var(--brand) 22%,transparent), transparent 70%),
+    radial-gradient(50% 45% at 82% 0%, color-mix(in srgb,var(--accent) 14%,transparent), transparent 72%);
+  filter:blur(6px);opacity:.9;
+}
+body[data-mode="day"]::before{opacity:.5}
+.app,.topbar,.footer{position:relative;z-index:1}
+
+/* шапка: чуть тоньше, с деликатной линией и подсветкой логотипа */
+.topbar{box-shadow:0 10px 40px -28px rgba(0,0,0,.9)}
+.topbar__inner{min-height:64px}
+.logo__mark{box-shadow:0 10px 26px -8px var(--glow), inset 0 1px 0 rgba(255,255,255,.35)}
+.logo__sub{letter-spacing:.12em}
+
+/* заголовки: плотнее трекинг, крупнее воздух */
+h1,h2{letter-spacing:-.035em}
+h1{font-size:clamp(32px,3.9vw,54px);line-height:1.06}
+.hero h1 .gradient-text{display:block}   /* держим вторую строку целой */
+h2{font-size:clamp(24px,2.9vw,40px);line-height:1.08}
+.hero{padding:64px 0 24px}
+.hero .lead{max-width:540px;font-size:16.5px;line-height:1.62;color:var(--soft)}
+.gradient-text{background:linear-gradient(105deg,var(--brand2),var(--accent) 42%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* кнопки: чётче иерархия, аккуратный hover */
+.btn{border-radius:15px;font-weight:800;letter-spacing:-.012em}
+.btn--primary{
+  background:var(--grad-brand);border-color:transparent;color:#fff;
+  box-shadow:0 14px 34px -14px var(--glow), inset 0 1px 0 rgba(255,255,255,.28);
+}
+.btn--primary:hover{transform:translateY(-2px);box-shadow:0 20px 44px -16px var(--glow), inset 0 1px 0 rgba(255,255,255,.3)}
+.btn--ghost{border-color:var(--line);color:var(--soft)}
+.btn--ghost:hover{border-color:color-mix(in srgb,var(--brand) 55%,transparent);color:var(--text);background:var(--surface)}
+
+/* лента доверия под героем */
+.trust-row{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:26px 0 4px;
+  padding:14px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);
+  font-size:12.5px;font-weight:700;color:var(--soft);
+}
+.trust-row i{color:var(--muted);opacity:.5;font-style:normal}
+
+/* карточки-фишки: спокойнее, с верхней подсветкой при ховере */
+.stat{border-radius:16px;background:linear-gradient(180deg,var(--surface2),transparent),var(--surface)}
+.feature{border-radius:18px;background:linear-gradient(180deg,var(--surface2),transparent),var(--surface);box-shadow:var(--ring)}
+.feature::after{
+  content:'';position:absolute;inset:0 0 auto 0;height:1px;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--brand) 70%,transparent),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.feature:hover::after{opacity:1}
+.feature__tag{
+  position:absolute;top:14px;right:14px;font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:color-mix(in srgb,var(--brand2) 80%,var(--text));background:color-mix(in srgb,var(--brand) 18%,transparent);
+  border:1px solid color-mix(in srgb,var(--brand) 34%,transparent);padding:4px 8px;border-radius:999px;
+}
+.feature__icon{
+  width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:21px;
+  background:color-mix(in srgb,var(--brand) 14%,transparent);border:1px solid color-mix(in srgb,var(--brand) 26%,transparent);
+  margin-bottom:14px;
+}
+
+/* шаги: круглые иконки, номер в углу */
+.steps{gap:16px}
+.step{position:relative;padding:26px 24px;border-radius:20px;background:var(--surface);border:1px solid var(--line);transition:transform .3s,border-color .3s}
+.step:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--brand) 40%,transparent)}
+.step__ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:21px;background:var(--grad-brand);box-shadow:0 12px 26px -12px var(--glow);margin-bottom:14px}
+.step h3{font-size:16px}
+
+/* карточки/панели: объём без «тяжёлых» рамок */
+.card,.panel{border-radius:20px;box-shadow:var(--ring),var(--lift)}
+
+/* мелкая типографика */
+.small{line-height:1.6}
+.muted{color:var(--muted)}
+
+/* фокус: заметный, но аккуратный (клавиатура) */
+:where(button,a,[tabindex],input,select,textarea):focus-visible{
+  outline:2px solid color-mix(in srgb,var(--brand2) 85%,#fff);outline-offset:2px;border-radius:12px;
+}
+
+/* ссылки в тексте */
+a{color:color-mix(in srgb,var(--brand2) 90%,var(--text));text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* скроллбар */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--brand) 45%,transparent) transparent}
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--brand) 40%,transparent);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+
+/* появление секций при скролле */
+@media (prefers-reduced-motion:no-preference){
+  .section,.trust-row,.stat-strip{animation:fadeUp .6s cubic-bezier(.2,.8,.3,1) both}
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* мобилка: дышит, но без лишней высоты */
+@media(max-width:720px){
+  .hero{padding:34px 0 16px}
+  .hero .lead{font-size:15px}
+  .hero__actions{gap:10px;margin-top:22px}
+  .hero__actions .btn{flex:1 1 100%}
+  .trust-row{font-size:11.5px;gap:8px 10px;padding:12px 14px}
+  .feature{padding:20px}
+  .feature__tag{top:12px;right:12px}
+  .step{padding:22px 20px}
+}
