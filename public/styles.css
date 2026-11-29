@@ -488,8 +488,9 @@ body[data-mode="day"]::before{opacity:.5}
 
 /* заголовки: плотнее трекинг, крупнее воздух */
 h1,h2{letter-spacing:-.035em}
-h1{font-size:clamp(32px,3.9vw,54px);line-height:1.06}
-.hero h1 .gradient-text{display:block}   /* держим вторую строку целой */
+h1{font-size:clamp(30px,3.5vw,50px);line-height:1.07}
+.hero h1{max-width:14em}
+.hero h1 .gradient-text{display:block;white-space:nowrap}   /* вторая строка всегда целиком */
 h2{font-size:clamp(24px,2.9vw,40px);line-height:1.08}
 .hero{padding:64px 0 24px}
 .hero .lead{max-width:540px;font-size:16.5px;line-height:1.62;color:var(--soft)}

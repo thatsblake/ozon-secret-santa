@@ -386,7 +386,7 @@ function landingView() {
   return `<div class="hero"><div class="wrap"><div class="hero__grid">
     <div>
       <div class="eyebrow"><span class="spark">✦</span> ВНУТРЕННИЙ СЕРВИС · OZON TEAM <span class="spark">✦</span></div>
-      <h1>Тайный Санта<br><span class="gradient-text">для своей команды</span></h1>
+      <h1>Тайный Санта<br><span class="gradient-text">для своих</span></h1>
       <p class="lead">Жеребьёвка, вишлисты, анонимный чат и полный контроль организатора. Всё, за что другие берут деньги, — уже включено. Без регистрации и рекламы.</p>
       <div class="hero__actions">
         <button class="btn btn--primary" data-act="create-game">✨ Создать игру</button>
