@@ -431,6 +431,28 @@ function repairAfterRemove(g, id) {
   }
 }
 
+/* --------------------------------------------------- доставка и анонимность */
+// разрешаем только http(s), чтобы в href не попал javascript:
+function safeLink(v) {
+  const raw = clean(v, 500);
+  if (!raw) return '';
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? u.toString() : '';
+  } catch (_) { return ''; }
+}
+// анонимные псевдонимы в общем чате: стабильны в рамках игры, не раскрывают имя
+const NICK_ADJ = ['Снежный', 'Мандариновый', 'Пушистый', 'Полярный', 'Тёплый', 'Звёздный', 'Ледяной', 'Пряничный', 'Мятный', 'Сияющий'];
+const NICK_NOUN = ['Олень', 'Снеговик', 'Эльф', 'Пингвин', 'Кот', 'Дед', 'Снегирь', 'Морж', 'Ёж', 'Тюлень'];
+function anonNick(g, id) {
+  g.nicks = g.nicks || {};
+  if (!g.nicks[id]) {
+    const h = crypto.createHash('sha1').update(g.id + ':' + id).digest();
+    g.nicks[id] = `${NICK_ADJ[h[0] % NICK_ADJ.length]} ${NICK_NOUN[h[1] % NICK_NOUN.length]} · ${(h[2] % 90) + 10}`;
+  }
+  return g.nicks[id];
+}
+
 /* ----------------------------------------------------------- actor / auth */
 function resolve(g, req, url) {
   const raw = clean(req.headers['x-auth-token'] || url.searchParams.get('token') || '', 2000);
@@ -475,6 +497,7 @@ function wishForViewer(g, ownerId, viewerId, admin) {
     const byMe = w.reservedBy === viewerId;
     const out = {
       id: w.id, title: w.title, link: w.link, price: w.price, priority: w.priority, note: w.note,
+      image: w.image || '', giftId: w.giftId || '', fromCatalog: !!w.fromCatalog,
       createdAt: w.createdAt,
       reserved: ownerId === viewerId ? undefined : reserved, // получатель не видит бронь — сохраняем интригу
       byMe: byMe,
@@ -545,7 +568,8 @@ function buildState(g, act) {
       counts,
       participants,
       wishlists: Object.fromEntries(allP.map(p => [p.id, arr(g.wishes[p.id]).map(w => ({
-        id: w.id, title: w.title, link: w.link, price: w.price, priority: w.priority, note: w.note, createdAt: w.createdAt,
+        id: w.id, title: w.title, link: w.link, price: w.price, priority: w.priority, note: w.note,
+        image: w.image || '', giftId: w.giftId || '', fromCatalog: !!w.fromCatalog, createdAt: w.createdAt,
         reserved: (me && p.id !== me.id && !!w.reservedBy) || undefined,
         byMe: !!me && w.reservedBy === me.id
       }))])),
@@ -579,18 +603,24 @@ function buildState(g, act) {
     const recipientFull = recId ? {
       ...publicParticipant(g, g.participants[recId], 'admin'),
       wishes: wishForViewer(g, recId, me.id, false),
-      answers: Object.fromEntries(arr(g.settings.questions).map(q => [q.id, g.answers?.[recId]?.[q.id]]).filter(([, v]) => v !== undefined && v !== ''))
+      answers: Object.fromEntries(arr(g.settings.questions).map(q => [q.id, g.answers?.[recId]?.[q.id]]).filter(([, v]) => v !== undefined && v !== '')),
+      delivery: obj(g.delivery?.[recId])
     } : null;
     out.me = {
       id: me.id, name: me.name, email: me.email, telegram: me.telegram, avatar: me.avatar,
       token: me.token, joinedAt: me.joinedAt, status: { ...me.status },
       answers: obj(g.answers?.[me.id]), letter: g.letters?.[me.id] || '',
+      delivery: obj(g.delivery?.[me.id]),
       wishes: wishForViewer(g, me.id, me.id, false),
       recipient: recipientFull,
       mySanta: reveal.enabled && santaId ? { id: santaId, name: g.participants[santaId].name, avatar: g.participants[santaId].avatar } : null,
       guess: g.guesses?.[me.id] || null,
       guessCorrect: reveal.enabled && g.guesses?.[me.id] ? g.guesses[me.id] === santaId : null,
       chat,
+      lobby: {
+        messages: arr(g.lobby).slice(-120).map(m => ({ id: m.id, ts: m.ts, nick: m.nick, text: m.text, mine: m.from === me.id })),
+        myNick: anonNick(g, me.id)
+      },
       unread: {
         chat: chat.unread,
         notices: arr(g.notices).filter(n => arr(n.targets).includes(me.id) && !arr(n.readBy).includes(me.id)).length
@@ -839,6 +869,17 @@ async function api(req, res, url) {
       if (b.telegram !== undefined) me.telegram = clean(b.telegram, 80);
       if (b.avatar !== undefined) me.avatar = clean(b.avatar, 8) || me.avatar;
       if (b.letter !== undefined) g.letters[me.id] = clean(b.letter, 3000);
+      if (b.delivery !== undefined) {
+        const d = obj(b.delivery);
+        g.delivery = g.delivery || {};
+        g.delivery[me.id] = {
+          pvz: clean(d.pvz, 200),
+          address: clean(d.address, 300),
+          city: clean(d.city, 80),
+          note: clean(d.note, 200),
+          updatedAt: now()
+        };
+      }
       if (b.answers !== undefined) g.answers[me.id] = obj(b.answers);
       const meaningful = arr(g.settings.questions).some(q => {
         const v = g.answers[me.id]?.[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
@@ -858,7 +899,13 @@ async function api(req, res, url) {
     if (rest[1] === 'wishes' && method === 'POST') {
       const b = await readBody(req);
       if (!clean(b.title)) return fail(res, 400, 'Введите название');
-      const w = { id: rid(6), title: clean(b.title, 160), link: clean(b.link, 500), price: Math.max(0, Number(b.price) || 0), priority: clean(b.priority, 20) || 'normal', note: clean(b.note, 300), createdAt: now(), reservedBy: null };
+      const w = {
+        id: rid(6), title: clean(b.title, 160), link: safeLink(b.link), price: Math.max(0, Number(b.price) || 0),
+        priority: clean(b.priority, 20) || 'normal', note: clean(b.note, 300), createdAt: now(), reservedBy: null,
+        image: clean(b.image, 300),        // картинка из встроенного каталога
+        giftId: clean(b.giftId, 40),       // id подарка каталога (если выбран из каталога)
+        fromCatalog: !!b.giftId
+      };
       g.wishes[me.id] = g.wishes[me.id] || []; g.wishes[me.id].push(w);
       logEvent(g, 'wish', 'добавил(а) желание в вишлист', me.name, me.id, 'participant');
       save(); bump(slug, 'wish'); return ok(res, { id: w.id });
@@ -868,7 +915,9 @@ async function api(req, res, url) {
       if (!w) return fail(res, 404, 'Желание не найдено');
       const b = await readBody(req);
       if (b.title !== undefined) w.title = clean(b.title, 160);
-      if (b.link !== undefined) w.link = clean(b.link, 500);
+      if (b.link !== undefined) w.link = safeLink(b.link);
+      if (b.image !== undefined) w.image = clean(b.image, 300);
+      if (b.note !== undefined) w.note = clean(b.note, 300);
       if (b.price !== undefined) w.price = Math.max(0, Number(b.price) || 0);
       if (b.priority !== undefined) w.priority = clean(b.priority, 20);
       if (b.note !== undefined) w.note = clean(b.note, 300);
@@ -894,6 +943,15 @@ async function api(req, res, url) {
       const b = await readBody(req);
       const text = clean(b.text, 1500);
       if (!text) return fail(res, 400, 'Пустое сообщение');
+      if (b.to === 'lobby') {
+        if (!g.settings.allowChat) return fail(res, 400, 'Чат отключён организатором');
+        g.lobby = arr(g.lobby);
+        const nick = anonNick(g, me.id);
+        g.lobby.push({ id: rid(6), ts: now(), from: me.id, nick, text });
+        if (g.lobby.length > 500) g.lobby = g.lobby.slice(-500);
+        logEvent(g, 'message', 'написал(а) в общий анонимный чат', nick, me.id, 'participant');
+        save(); bump(slug, 'message'); return ok(res, {});
+      }
       if (b.to === 'support') {
         g.messages.push({ id: rid(6), ts: now(), thread: 'support', from: me.id, to: 'admin', text, read: false });
       } else {

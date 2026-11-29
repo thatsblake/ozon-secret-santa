@@ -17,6 +17,18 @@ const dtShort = ts => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const EMOJI = ['🎄', '⛄', '🦌', '🎁', '❄️', '🧦', '🕯️', '🍊', '🧸', '🌟', '🛷', '🔔', '🍪', '☃️', '🎅', '🤶'];
 
+/* Встроенный каталог идей подарков — картинки локальные (public/img/gifts) */
+const GIFT_CATALOG = [
+  ['board-game', 'Настольная игра', 1500, 'Универсальный подарок для любой компании'],
+  ['headphones', 'Беспроводные наушники', 3000, 'Если любит музыку или подкасты'],
+  ['mug', 'Кружка с зимним принтом', 800, 'Плюс какао и маршмеллоу'],
+  ['tea', 'Чайный набор', 1200, 'Пряности, зимние сорта, красивая жестянка'],
+  ['candle', 'Ароматическая свеча', 900, 'Хвоя, мандарин, ваниль — новогоднее настроение'],
+  ['chocolate', 'Набор шоколада', 1100, 'Безопасный вариант, который точно зайдёт'],
+  ['socks', 'Тёплые носки', 500, 'Классика Тайного Санты'],
+  ['socks2', 'Шапка и шарф', 1400, 'Если хочется чего-то полезного']
+];
+
 const THEME_INFO = {
   ozon: ['💙', 'Ozon Blue', 'linear-gradient(135deg,#041033,#005BFF)'],
   polar: ['❄️', 'Полярная ночь', 'linear-gradient(135deg,#04101f,#2b6ea8)'],
@@ -360,7 +372,7 @@ function topbar() {
       <button class="icon-btn" data-act="toggle-mode" title="День / Ночь">${document.body.dataset.mode === 'day' ? '☀️' : '🌙'}</button>
       <button class="icon-btn" data-act="toggle-sound" title="Звук">${S.sound ? '🔔' : '🔕'}</button>
       ${st ? `<button class="icon-btn ${unread ? 'active' : ''}" data-act="notices-modal" title="Уведомления">💌${unread ? '<span class="dot"></span>' : ''}</button>` : ''}
-      ${me ? `<div class="nav-user">${avatar(me, 'avatar--sm')}<span>${esc(me.name)}</span>${adm ? tag('организатор', 'gold') : ''}</div>` :
+      ${me ? `<button class="nav-user nav-user--btn" data-act="mini-profile" title="Мини-профиль">${avatar(me, 'avatar--sm')}<span>${esc(me.name)}</span>${adm ? tag('организатор', 'gold') : ''}</button>` :
         adm ? `<div class="nav-user">${avatar({ avatar: '👑' }, 'avatar--sm')}<span>Организатор</span></div>` : ''}
       ${st ? `<button class="icon-btn" data-act="leave" title="Выйти из игры">↪</button>` : ''}
     </div></div></header>`;
@@ -410,6 +422,7 @@ function landingView() {
     ['0 ₽', 'стоимость навсегда', '💎']
   ];
   return `<div class="hero"><div class="wrap">
+    <img class="hero__art reveal" src="/img/xmas/hero-gift.webp" alt="Подарок, ёлка и мандарин" width="900" height="491" fetchpriority="high">
     <div class="hero__badge reveal"><span class="pulse-dot"></span> внутренний сервис · Ozon Team</div>
     <h1 class="hero__word reveal">Тайный<span>Санта</span></h1>
     <p class="hero__sub reveal">Соберите команду, проведите жеребьёвку и обменяйтесь подарками. Онлайн, без регистрации, без рекламы и без подписок — всё, что обычно продают, здесь уже включено.</p>
@@ -479,6 +492,12 @@ function landingView() {
       <div class="format tilt reveal" data-tilt><span class="format__ic">👨‍👩‍👧</span><h3>Для семьи</h3><p>Без взаимных пар, вишлисты с размерами и ссылками, роли Santa — для детей и взрослых.</p><button class="linkish" data-act="create-game">Создать →</button></div>
       <div class="format tilt reveal" data-tilt><span class="format__ic">🎓</span><h3>Для класса и друзей</h3><p>Быстрая жеребьёвка на 5–50 человек, простые карточки желаний и угадывание Санты.</p><button class="linkish" data-act="nav" data-to="randomizer">Быстрая жеребьёвка →</button></div>
     </div>
+  </div></div>
+
+  <div class="section section--scene"><div class="wrap">
+    <div class="scene reveal"><img src="/img/xmas/snow-scene.webp" alt="Зимняя деревня" width="900" height="502" loading="lazy">
+      <div class="scene__overlay"><h2>Снег уже идёт ⛄</h2><p>Осталось собрать команду и выбрать подарки — остальное сделает жеребьёвка.</p>
+        <button class="btn btn--primary btn--lg magnet" data-act="create-game"><span>Создать игру</span></button></div></div>
   </div></div>
 
   <div class="section"><div class="wrap">
@@ -734,6 +753,12 @@ function viewProfile() {
         ${field('Имя', 'prof-name', me.name)}${field('Почта (необязательно)', 'prof-email', me.email, { type: 'email' })}${field('Telegram (необязательно)', 'prof-tg', me.telegram)}
         <div class="field"><label>Аватар</label><div class="row">${EMOJI.slice(0, 12).map(e => `<button class="chip ${e === me.avatar ? 'active' : ''}" data-act="pick-profile-avatar" data-emoji="${e}">${e}</button>`).join('')}</div></div>
       </div>
+      <div class="panel"><div class="panel__head"><div class="panel__title">📦 Куда доставлять подарок</div>${tag('видит только Санта и организатор', 'gold')}</div>
+        <p class="small muted">Пункт выдачи Ozon или адрес — чтобы подарок точно дошёл. Получатель свои данные не видит.</p>
+        <div class="grid grid--2 mt12">${field('Город', 'prof-city', me.delivery?.city || '', { ph: 'Самара' })}
+        ${field('Пункт выдачи Ozon', 'prof-pvz', me.delivery?.pvz || '', { ph: 'ПВЗ на Ново-Садовой, 20' })}</div>
+        ${field('Адрес или ориентир', 'prof-address', me.delivery?.address || '', { ph: 'ул. Ленинская, 100, офис 402' })}
+        ${field('Комментарий курьеру', 'prof-dl-note', me.delivery?.note || '', { ph: 'Позвонить за час' })}</div>
       <div class="panel"><div class="panel__head"><div class="panel__title">✉️ Письмо Санте</div>${tag('видно всем', 'good')}</div>
         <p class="small muted">Расскажите, что вас радует, а чего лучше не дарить. Это увидит и ваш Санта, и вся команда.</p>
         <textarea class="textarea mt12" id="prof-letter" data-key="prof-letter" rows="7" placeholder="Обожаю настолки, кофе и всё, что пахнет мандаринами…">${esc(me.letter)}</textarea>
@@ -750,16 +775,23 @@ function viewProfile() {
 /* ------------------------------------------------------------- wishlist */
 function wishCard(w, opts = {}) {
   const reserved = w.reserved === true;
-  return `<div class="wish ${reserved && !opts.mine ? 'wish__reserved' : ''}">
-    <div class="wish__top"><div class="row" style="align-items:flex-start"><div class="wish__thumb">${w.priority === 'high' ? '🔥' : '🎁'}</div>
-      <div><div class="wish__title">${esc(w.title)}</div><div class="row mt8" style="gap:6px"><span class="wish__ozon">ozon · доставка до 25.12</span></div></div></div></div>
+  // ссылка вынесена на всю карточку: клик по любому месту = переход (если ссылка есть)
+  const linkable = !!w.link;
+  const tag = linkable ? 'a' : 'div';
+  const attrs = linkable ? ` href="${esc(w.link)}" target="_blank" rel="noopener noreferrer"` : '';
+  const thumb = w.image
+    ? `<img class="wish__img" src="${esc(w.image)}" alt="${esc(w.title)}" loading="lazy" decoding="async">`
+    : `<div class="wish__thumb">${w.priority === 'high' ? '🔥' : '🎁'}</div>`;
+  return `<${tag} class="wish ${reserved && !opts.mine ? 'wish__reserved' : ''} ${linkable ? 'wish--link' : ''}"${attrs}>
+    <div class="wish__top"><div class="row" style="align-items:flex-start">${thumb}
+      <div style="min-width:0"><div class="wish__title">${esc(w.title)}</div><div class="row mt8" style="gap:6px"><span class="wish__ozon">${w.fromCatalog ? 'ozon · идея из каталога' : 'ozon · доставка до 25.12'}</span></div></div></div>
+      ${linkable ? '<span class="wish__go" aria-hidden="true">↗</span>' : ''}</div>
     ${w.note ? `<p class="tiny muted">${esc(w.note)}</p>` : ''}
     <div class="between mt8"><div class="wish__price">${w.price ? money(w.price) : '<span class="small muted">цена не указана</span>'}</div>
       <div class="row" style="gap:6px">
-        ${w.link ? `<a class="btn btn--ghost btn--xs" href="${esc(w.link)}" target="_blank" rel="noopener">Ссылка ↗</a>` : ''}
-        ${opts.canReserve ? `<button class="btn ${w.byMe ? 'btn--glass' : 'btn--primary'} btn--xs" data-act="reserve" data-id="${w.id}" data-reserve="${w.byMe ? '0' : '1'}">${w.byMe ? '✓ Снять бронь' : reserved ? 'Уже забронировано' : 'Забронировать'}</button>` : ''}
-        ${opts.editable ? `<button class="btn btn--ghost btn--xs" data-act="wish-edit" data-id="${w.id}">✎</button><button class="btn btn--ghost btn--xs" data-act="wish-del" data-id="${w.id}">✕</button>` : ''}
-      </div></div></div>`;
+        ${opts.canReserve ? `<button class="btn ${w.byMe ? 'btn--glass' : 'btn--primary'} btn--xs" data-act="reserve" data-id="${w.id}" data-reserve="${w.byMe ? '0' : '1'}" onclick="event.preventDefault();event.stopPropagation()">${w.byMe ? '✓ Снять бронь' : reserved ? 'Уже забронировано' : 'Забронировать'}</button>` : ''}
+        ${opts.editable ? `<button class="btn btn--ghost btn--xs" data-act="wish-edit" data-id="${w.id}" onclick="event.preventDefault();event.stopPropagation()">✎</button><button class="btn btn--ghost btn--xs" data-act="wish-del" data-id="${w.id}" onclick="event.preventDefault();event.stopPropagation()">✕</button>` : ''}
+      </div></div></${tag}>`;
 }
 function viewWish() {
   const st = S.state, g = st.game, me = st.me, adm = st.admin;
@@ -769,7 +801,10 @@ function viewWish() {
   if (S.wishTab === 'mine') {
     if (!me) body = empty('🛍', 'Нужно войти участником', 'Присоединитесь к игре, чтобы составить вишлист.');
     else body = `<div class="panel"><div class="panel__head"><div class="panel__title">＋ Добавить желание</div>${tag('в стиле карточек Ozon', 'brand')}</div>
-      <div class="grid grid--3">${field('Что хотите *', 'wish-title', '', { ph: 'Например: настольная игра' })}${field('Цена, ₽', 'wish-price', '', { type: 'number', min: '0' })}${field('Ссылка', 'wish-link', '', { ph: 'https://…' })}</div>
+      <div class="panel__title" style="font-size:12px;color:var(--muted);margin-bottom:10px">Идеи из каталога — клик подставит название и цену</div>
+      <div class="gift-catalog">${GIFT_CATALOG.map(([id, title, price, hint]) => `<button class="gift-idea" data-act="pick-gift" data-id="${id}" data-title="${esc(title)}" data-price="${price}" title="${esc(hint)}">
+        <img src="/img/gifts/${id}.webp" alt="${esc(title)}" loading="lazy"><span>${esc(title)}</span></button>`).join('')}</div>
+      <div class="grid grid--3 mt16">${field('Что хотите *', 'wish-title', '', { ph: 'Например: настольная игра' })}${field('Цена, ₽', 'wish-price', '', { type: 'number', min: '0' })}${field('Ссылка на товар', 'wish-link', '', { ph: 'https://ozon.ru/…', hint: 'Необязательно. Вся карточка станет кликабельной' })}</div>
       <div class="grid grid--2">${field('Комментарий', 'wish-note', '', { ph: 'Цвет, размер, подсказка…' })}
         <div class="field"><label>Приоритет</label><select class="select" id="wish-priority"><option value="normal">Обычный</option><option value="high">🔥 Очень хочу</option><option value="low">Можно потом</option></select></div></div>
       <button class="btn btn--primary" data-act="wish-add">＋ Добавить в вишлист</button></div>
@@ -794,12 +829,35 @@ function viewWish() {
 }
 
 /* ---------------------------------------------------------------- chat */
+function viewLobby() {
+  const st = S.state, me = st.me;
+  if (!me) return empty('💬', 'Нужно войти участником', 'Общий чат доступен после присоединения к игре.');
+  const lobby = me.lobby || { messages: [], myNick: '—' };
+  return `<div class="panel"><div class="panel__head"><div class="panel__title">❄️ Общая анонимная комната</div>${tag('вы — ' + esc(lobby.myNick), 'brand')}</div>
+    <p class="small muted">Общий чат игры: имена скрыты, у каждого постоянный псевдоним. Организатор видит только факт сообщения.</p>
+    <div class="chat__body lobby" id="lobby-body">
+      ${lobby.messages.length ? lobby.messages.map(m => `<div class="bubble ${m.mine ? 'mine' : 'theirs'}"><small>${esc(m.nick)}</small>${esc(m.text)}<time>${dt(m.ts, { day: 'numeric', month: 'short' })}</time></div>`).join('')
+        : `<div class="empty" style="border:0;background:transparent"><span class="big">❄️</span><h3>Пока тихо</h3><p class="small muted">Поздоровайтесь с командой — вас никто не узнает.</p></div>`}
+    </div>
+    <div class="chat__composer mt12">
+      <input class="input" id="lobby-text" data-key="lobby-text" placeholder="Сообщение в общую комнату…" maxlength="1000">
+      <button class="btn btn--primary btn--icon" data-act="send-lobby" title="Отправить">➤</button>
+    </div></div>`;
+}
+
 function viewChat() {
   const st = S.state, me = st.me, g = st.game;
   if (!me) return empty('💬', 'Нужно войти участником', 'Анонимный чат доступен после присоединения к игре.');
   const msgs = me.chat.messages;
+  const tab = S.chatTab || 'pair';
+  const tabs = `<div class="segmented"><button class="${tab === 'pair' ? 'active' : ''}" data-act="chat-tab" data-tab="pair">🎅 Санта ↔ подопечный</button>
+    <button class="${tab === 'lobby' ? 'active' : ''}" data-act="chat-tab" data-tab="lobby">❄️ Общая комната</button></div>`;
+  if (tab === 'lobby') {
+    return `<div class="view-head"><div><h2>Анонимный <span class="gradient-text">чат</span> 💬</h2><p>Общайтесь со своей парой лично или со всей командой в общей комнате — имена скрыты.</p></div>
+      ${tag(g.settings.allowChat ? 'включён' : 'отключён', g.settings.allowChat ? 'good' : 'warn')}</div>${tabs}${viewLobby()}`;
+  }
   return `<div class="view-head"><div><h2>Анонимный <span class="gradient-text">чат</span> 💬</h2><p>Имён не видно никому — даже собеседнику. Организатор видит только вопросы в канале поддержки.</p></div>
-    ${tag(g.settings.allowChat ? 'включён' : 'отключён', g.settings.allowChat ? 'good' : 'warn')}</div>
+    ${tag(g.settings.allowChat ? 'включён' : 'отключён', g.settings.allowChat ? 'good' : 'warn')}</div>${tabs}
   <div class="grid chat-layout">
     <div class="chat"><div class="chat__head"><div class="row">${tag('🎅 Санта ↔ Получатель', 'brand')}${tag('💙 Организатор', 'gold')}</div>
         <span class="tiny muted">${me.chat.hasPair ? 'пары распределены' : 'ждём жеребьёвку'}</span></div>
@@ -831,8 +889,14 @@ function viewPeople() {
     <div class="people-grid">${list.map(p => {
       const dots = ['profileFilled', 'viewedAssignment', 'giftSent', 'giftReceived'].map(k => `<i class="${p.status?.[k] ? 'on' : ''}"></i>`).join('');
       const hidden = g.settings.showAvatarsOnly && (!st.me || st.me.id !== p.id) && !st.admin;
-      return `<div class="person">${avatar(p)}<div style="min-width:0"><b>${hidden ? '🎭 Секретный участник' : esc(p.name)}</b>
-        <small>${hidden ? 'организатор скрыл имена' : 'в игре с ' + dtShort(p.joinedAt)}</small><div class="status-dots" title="Анкета / Подопечный / Отправлен / Получен">${dots}</div></div></div>`;
+      const isMe = st.me && st.me.id === p.id;
+      const letter = (p.letter || '').trim();
+      return `<div class="person person--card ${isMe ? 'person--me' : ''}" ${hidden ? '' : `data-act="open-anketa" data-id="${p.id}"`} title="${hidden ? '' : 'Открыть анкету'}">
+        ${avatar(p)}<div style="min-width:0;flex:1"><b>${hidden ? '🎭 Секретный участник' : esc(p.name)}${isMe ? ' <span class="tiny muted">(вы)</span>' : ''}</b>
+        <small>${hidden ? 'организатор скрыл имена' : 'в игре с ' + dtShort(p.joinedAt)}</small>
+        ${!hidden && letter ? `<p class="person__letter">${esc(letter.length > 96 ? letter.slice(0, 96) + '…' : letter)}</p>` : ''}
+        <div class="status-dots" title="Анкета / Подопечный / Отправлен / Получен">${dots}</div></div>
+        ${hidden ? '' : '<span class="person__go">→</span>'}</div>`;
     }).join('')}</div>
     <div class="panel mt16"><div class="panel__head"><div class="panel__title">📊 Прогресс команды</div></div>
       ${STATUS_LABELS.map(([k, label]) => { const v = g.counts[k], pct = list.length ? Math.round(v / list.length * 100) : 0;
@@ -1133,6 +1197,35 @@ function adminSettings() {
 }
 
 /* --------------------------------------------------------------- render */
+function miniProfile() {
+  const st = S.state; if (!st || !st.me) return;
+  const me = st.me, g = st.game, dl = me.delivery || {};
+  const existing = document.getElementById('mini-profile');
+  if (existing) { existing.remove(); return; }
+  const unread = me.unread.chat + me.unread.notices;
+  const el = document.createElement('div');
+  el.id = 'mini-profile';
+  el.className = 'mini-profile';
+  el.innerHTML = `<div class="mini-profile__head">${avatar(me, 'avatar--md')}
+      <div style="min-width:0"><b>${esc(me.name)}</b><small>${esc(g.title)}</small></div>
+      <button class="icon-btn" data-act="mini-close" aria-label="Закрыть">✕</button></div>
+    <div class="mini-profile__letter">${me.letter ? esc(me.letter.slice(0, 140)) + (me.letter.length > 140 ? '…' : '') : '<span class="muted">Письмо Санте пока пустое — расскажите о себе</span>'}</div>
+    <div class="mini-profile__dl">${(dl.pvz || dl.address) ? '📦 ' + esc([dl.city, dl.pvz, dl.address].filter(Boolean).join(' · ')) : '<span class="muted">📦 Пункт выдачи не указан</span>'}</div>
+    <div class="mini-profile__actions">
+      <button class="btn btn--glass btn--sm" data-act="view" data-view="profile">📝 Анкета</button>
+      <button class="btn btn--glass btn--sm" data-act="view" data-view="wish">🛍 Вишлист</button>
+      <button class="btn btn--glass btn--sm" data-act="view" data-view="chat">💬 Чат${unread ? ' · ' + unread : ''}</button>
+    </div>
+    ${me.lobby ? `<div class="mini-profile__nick">Анонимно в комнате вы — <b>${esc(me.lobby.myNick)}</b></div>` : ''}`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('is-open'));
+  setTimeout(() => {
+    document.addEventListener('click', function close(e) {
+      if (!el.contains(e.target) && !e.target.closest('[data-act="mini-profile"]')) { el.remove(); document.removeEventListener('click', close); }
+    });
+  }, 60);
+}
+
 function observeReveals() {
   const els = $$('.reveal');
   if (!els.length) return;
@@ -1301,15 +1394,30 @@ const ACT = {
   'peek-hide': () => { const me = S.state.me; delete S.peeked[`${S.slug}:${me.id}`]; localStorage.setItem('ss_peeked', JSON.stringify(S.peeked)); render(); },
   'toggle-multi': el => el.classList.toggle('active'),
   'save-profile': async () => {
-    const body = { name: val('prof-name'), email: val('prof-email'), telegram: val('prof-tg'), letter: val('prof-letter'), answers: collectAnswers() };
+    const body = {
+      name: val('prof-name'), email: val('prof-email'), telegram: val('prof-tg'),
+      letter: val('prof-letter'), answers: collectAnswers(),
+      delivery: { city: val('prof-city'), pvz: val('prof-pvz'), address: val('prof-address'), note: val('prof-dl-note') }
+    };
     if (S._avatar) body.avatar = S._avatar;
     try { await api(`/api/games/${encodeURIComponent(S.slug)}/me/profile`, { method: 'POST', body }); toast('Анкета сохранена ✨'); sound('pop'); await refresh(); } catch (_) {}
   },
+  'pick-gift': el => {
+    const t = $('#wish-title'), p = $('#wish-price'), n = $('#wish-note');
+    if (t) { t.value = el.dataset.title; t.focus(); }
+    if (p) p.value = el.dataset.price;
+    if (n && !n.value) n.value = el.title || '';
+    S._giftId = el.dataset.id;
+    $$('.gift-idea').forEach(x => x.classList.toggle('gift-idea--active', x === el));
+    sparkles(el, 8); toast('Подставлено в форму ✨');
+  },
   'wish-add': async () => {
     const title = val('wish-title'); if (!title) return toast('Введите название', 'err');
+    const giftId = S._giftId && GIFT_CATALOG.some(g => g[0] === S._giftId) ? S._giftId : '';
     try { await api(`/api/games/${encodeURIComponent(S.slug)}/me/wishes`, { method: 'POST', body: {
-      title, price: cleanNum(val('wish-price')), link: val('wish-link'), note: val('wish-note'), priority: val('wish-priority') } });
-      toast('Желание добавлено 🎁'); await refresh(); } catch (_) {}
+      title, price: cleanNum(val('wish-price')), link: val('wish-link'), note: val('wish-note'), priority: val('wish-priority'),
+      giftId, image: giftId ? `/img/gifts/${giftId}.webp` : '' } });
+      S._giftId = ''; toast('Желание добавлено 🎁'); await refresh(); } catch (_) {}
   },
   'wish-edit': el => {
     const w = S.state.me.wishes.find(x => x.id === el.dataset.id); if (!w) return;
@@ -1331,6 +1439,46 @@ const ACT = {
     const text = val('chat-text'); if (!text) return;
     try { await api(`/api/games/${encodeURIComponent(S.slug)}/me/message`, { method: 'POST', body: { text, to: val('chat-to') } });
       await refresh(); sound('pop'); } catch (_) {}
+  },
+  'chat-tab': el => { S.chatTab = el.dataset.tab; render(); },
+  'mini-profile': () => miniProfile(),
+  'mini-close': () => { const el = document.getElementById('mini-profile'); if (el) el.remove(); },
+  'open-anketa': el => {
+    const st = S.state; if (!st) return;
+    const id = el.dataset.id;
+    const list = participants(st);
+    const p = list.find(x => x.id === id); if (!p) return;
+    const isMe = st.me && st.me.id === id;
+    const qs = st.game.settings.questions || [];
+    const ans = p.answers || {};
+    const dl = p.delivery || {};
+    const isSantaOfThem = st.me && st.me.recipient && st.me.recipient.id === id;
+    const rows = qs.filter(q => ans[q.id] !== undefined && ans[q.id] !== '').map(q => {
+      const v = ans[q.id];
+      return `<div class="anketa__row"><span>${esc(q.title)}</span><b>${esc(Array.isArray(v) ? v.join(', ') : v === true ? 'Да' : v === false ? 'Нет' : v)}</b></div>`;
+    }).join('');
+    const dlBlock = (dl.pvz || dl.address) ? `<div class="anketa__dl">📦 ${esc(dl.city || '')} ${dl.pvz ? '· ' + esc(dl.pvz) : ''}${dl.address ? ' · ' + esc(dl.address) : ''}</div>` : '';
+    modal(`${esc(p.avatar)} ${esc(p.name)}`,
+      `<div class="anketa">
+        ${p.letter ? `<div class="anketa__letter"><span class="tiny muted">✉️ Письмо Санте</span><p>${esc(p.letter)}</p></div>` : '<p class="small muted">Письмо Санте пока не написано.</p>'}
+        ${rows ? `<div class="anketa__qs">${rows}</div>` : ''}
+        ${isSantaOfThem || (st.admin) ? dlBlock : ''}
+        ${isMe ? '<p class="tiny muted mt12">Это ваша анкета — изменить её можно в разделе «Моя анкета».</p>' : ''}
+      </div>`,
+      `<button class="btn btn--glass" data-act="close-modal">Закрыть</button>
+       ${!isMe ? `<button class="btn btn--primary" data-act="anketa-chat" data-id="${id}">💬 Написать анонимно</button>` : ''}`);
+  },
+  'anketa-chat': el => {
+    S._chatTo = el.dataset.id; closeModal();
+    S.view = 'chat'; S.chatTab = 'pair'; render();
+    toast('Напишите сообщение — имя скроется автоматически');
+  },
+  'send-lobby': async () => {
+    const t = val('lobby-text'); if (!t) return;
+    const box = $('#lobby-text'); if (box) box.value = '';
+    try { await api(`/api/games/${encodeURIComponent(S.slug)}/me/message`, { method: 'POST', body: { to: 'lobby', text: t } });
+      sound('pop'); await refresh(); const b = $('#lobby-body'); if (b) b.scrollTop = b.scrollHeight;
+    } catch (_) {}
   },
   'chat-hint': el => { const i = document.getElementById('chat-text'); if (i) { i.value = el.dataset.text.replace(/[«»]/g, ''); i.focus(); } },
   'vote': async el => {
