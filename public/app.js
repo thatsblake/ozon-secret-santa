@@ -144,52 +144,148 @@ function initHeroSnow() {
   if (!stack || stack.dataset.ready === '1') return;
   stack.dataset.ready = '1';
   const word = stack.querySelector('.hero__word');
-  const sweeper = stack.querySelector('.sweeper');
-  const spray = stack.querySelector('.spray');
+  const plow = stack.querySelector('.plow');
+  const pile = stack.querySelector('.snowpile');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let timer = null, busy = false;
+  const mctx = document.createElement('canvas').getContext('2d');
+  let caps = [];
+  const SWEEP_MS = 3200;
+  let phase = 'snow', tStart = 0, raf = null;
 
-  function place() {
-    const sTop = stack.getBoundingClientRect().top;
-    const line = word.querySelector('.hw-line');
-    if (!line) return;
-    const fr = document.createRange();
-    fr.selectNodeContents(line);
-    const r = fr.getBoundingClientRect();
-    const mh = sweeper.offsetHeight || 96;
-    // машина едет чуть выше верхнего края букв первой строки
-    sweeper.style.top = Math.max(-14, (r.top - sTop) - mh * 0.5) + 'px';
-    spray.style.top = Math.max(0, (r.top - sTop) + mh * 0.14) + 'px';
+  // разбиваем строки на буквы, чтобы у каждой был свой контур
+  function split() {
+    if (stack.dataset.split === '1') return;
+    for (const line of word.querySelectorAll('[data-line]')) {
+      const txt = line.textContent;
+      line.textContent = '';
+      for (const ch of txt) {
+        const sp = document.createElement('span');
+        sp.className = 'gl';
+        sp.textContent = ch === ' ' ? '\u00A0' : ch;
+        line.appendChild(sp);
+      }
+    }
+    stack.dataset.split = '1';
   }
 
-  function sweep(manual) {
-    if (busy || reduced) return;
-    busy = true;
-    place();
-    stack.classList.remove('is-cleared', 'is-regrow');
+  function buildCaps() {
+    stack.querySelectorAll('.snowcap').forEach(el => el.remove());
+    caps = [];
+    const sr = stack.getBoundingClientRect();
+    const lines = [...word.querySelectorAll('[data-line]')];
+
+    lines.forEach((line, li) => {
+      const cs = getComputedStyle(line);
+      const fontPx = parseFloat(cs.fontSize);
+      mctx.font = `${cs.fontStyle} ${cs.fontWeight} ${fontPx}px ${cs.fontFamily}`;
+      const lr = line.getBoundingClientRect();
+      const lh = lr.height;
+      const fb = mctx.measureText('НЙ');
+      const A = fb.fontBoundingBoxAscent || fontPx * .8;
+      const D = fb.fontBoundingBoxDescent || fontPx * .2;
+      const baseline = (lh - (A + D)) / 2 + A;
+
+      for (const gl of line.querySelectorAll('.gl')) {
+        const ch = gl.textContent;
+        if (!ch.trim()) continue;
+        const glr = gl.getBoundingClientRect();
+        const m = mctx.measureText(ch);
+        const asc = m.actualBoundingBoxAscent || fontPx * .7;
+        const inkL = m.actualBoundingBoxLeft || 0, inkR = m.actualBoundingBoxRight || m.width;
+        const inkW = Math.max(4, inkL + inkR);
+        const inkTopAbs = glr.top - sr.top + baseline - asc;   // верх контура буквы
+        const inkCxAbs = glr.left - sr.left + (glr.width - m.width) / 2 + (inkR - inkL) / 2;
+
+        const capH = Math.max(7, fontPx * (asc > fontPx * .62 ? .155 : .12));
+        const el = document.createElement('span');
+        el.className = 'snowcap';
+        const jitter = (Math.random() * .06 - .03);
+        const w = inkW * (0.94 + jitter);
+        el.style.left = (inkCxAbs - w / 2) + 'px';
+        el.style.top = (inkTopAbs - capH * .06) + 'px';
+        el.style.width = w + 'px';
+        el.style.height = capH + 'px';
+        el.dataset.line = li;
+        el.style.setProperty('--rot', (Math.random() * 3 - 1.5).toFixed(2) + 'deg');
+        stack.insertBefore(el, word.nextSibling);
+        caps.push(el);
+      }
+      // линия, по которой едет машина (верх контура первой строки)
+      if (li === 0) stack.dataset.snowLine = String(Math.round(lr.top - sr.top + baseline - (mctx.measureText('Т').actualBoundingBoxAscent || fontPx * .72)));
+    });
+    placePlow(0);
+    stack.style.setProperty('--snowline', String(Number(stack.dataset.snowLine || 30) - 16));
+  }
+
+  function placePlow(p) {
+    const sr = stack.getBoundingClientRect();
+    const snowLine = Number(stack.dataset.snowLine || 30);
+    const pw = plow.offsetWidth || 44, ph = plow.offsetHeight || 30;
+    const x = p * (sr.width + pw * 1.4) - pw * 1.15;
+    plow.style.transform = `translate3d(${x.toFixed(1)}px, ${(snowLine - ph * .82).toFixed(1)}px, 0)`;
+  }
+
+  function step(ts) {
+    if (phase === 'sweeping') {
+      const t = Math.min(1, (ts - tStart) / SWEEP_MS);
+      const ease = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const sr = stack.getBoundingClientRect();
+      const front = ease * (sr.width + 60) - 30;
+      // снег исчезает по мере проезда, а перед отвалом растёт куча
+      const reach = sr.width * 0.16;
+      caps.forEach(el => {
+        const cx = parseFloat(el.style.left) + parseFloat(el.style.width) / 2;
+        const d = front - cx;
+        if (d > 0) {
+          const k = Math.min(1, d / reach);
+          el.style.opacity = String(1 - k);
+          el.style.transform = `scale(${(1 - .45 * k).toFixed(2)}) translateY(${(-4 * k).toFixed(1)}px)`;
+        }
+      });
+      // растущая куча ровно перед машиной
+      const grown = Math.min(1, ease * 1.05);
+      pile.style.opacity = String(grown > .02 ? 1 : 0);
+      const pileY = Number(stack.dataset.snowLine || 30) - pile.offsetHeight * .82;
+      pile.style.transform = `translate3d(${(front - pile.offsetWidth * .5).toFixed(1)}px, ${pileY.toFixed(1)}px, 0) scale(${(0.35 + .65 * grown).toFixed(2)})`;
+      pile.dataset.y = pileY.toFixed(1);
+      placePlow(ease);
+      plow.style.opacity = ease < .04 ? String(ease / .04) : (ease > .96 ? String((1 - ease) / .04) : '1');
+      if (t >= 1) {
+        phase = 'pile'; tStart = ts;
+        // финальная куча у правого края
+        pile.style.transform = `translate3d(${(sr.width - pile.offsetWidth * 1.02).toFixed(1)}px, ${(Number(stack.dataset.snowLine || 30) - pile.offsetHeight * .82).toFixed(1)}px, 0) scale(1)`;
+        stack.classList.add('is-piled');
+      }
+    } else if (phase === 'pile') {
+      if (ts - tStart > 2200) { phase = 'regrow'; tStart = ts; stack.classList.remove('is-piled'); stack.classList.add('is-regrow'); plow.style.opacity = '0'; pile.style.opacity = '0'; }
+    } else if (phase === 'regrow') {
+      if (ts - tStart > 1000) {
+        stack.classList.remove('is-regrow', 'is-swept');
+        buildCaps();
+        phase = 'snow'; tStart = ts;
+      }
+    }
+    raf = requestAnimationFrame(step);
+  }
+
+  function sweep() {
+    if (reduced || phase === 'sweeping') return;
+    stack.classList.remove('is-piled', 'is-regrow');
     stack.classList.add('is-swept');
-    setTimeout(() => stack.classList.add('is-cleared'), 2300);
-    setTimeout(() => {
-      stack.classList.remove('is-swept', 'is-cleared');
-      stack.classList.add('is-regrow');
-      setTimeout(() => stack.classList.remove('is-regrow'), 1100);
-      busy = false;
-      schedule();
-    }, 7700);
-    if (manual && typeof sound === 'function') sound('pop');
-  }
-  function schedule() {
-    clearTimeout(timer);
-    if (reduced) return;
-    timer = setTimeout(() => sweep(false), 5400);
+    phase = 'sweeping';
+    tStart = performance.now();
   }
 
-  stack.addEventListener('click', () => sweep(true));
-  stack.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sweep(true); } });
+  stack.addEventListener('click', () => { sweep(); if (typeof sound === 'function') sound('pop'); });
+  stack.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sweep(); } });
   let rt = null;
-  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(place, 150); }, { passive: true });
-  place();
-  setTimeout(() => sweep(false), 2600);
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(buildCaps, 220); }, { passive: true });
+
+  split();
+  buildCaps();
+  if (document.fonts?.ready) document.fonts.ready.then(buildCaps);
+  if (!reduced) setTimeout(sweep, 2600);
+  raf = requestAnimationFrame(step);
 }
 
 /* -------------------------------------------------------------- particles */
@@ -479,43 +575,29 @@ function landingView() {
     <div class="hero__badge reveal"><span class="pulse-dot"></span> внутренний сервис · Ozon Team</div>
     <div class="hero__stack reveal" id="hero-stack" data-act="hero-sweep" role="button" tabindex="0" aria-label="Расчистить снег с заголовка">
       <h1 class="hero__word"><span class="hw-line hw-line--plain" data-line>Тайный</span><span class="hw-line hw-line--grad" data-line>Санта</span></h1>
-      <span class="snowcap snowcap--back" aria-hidden="true"><span class="hero__word snowcap__word"><span class="hw-line hw-line--plain snowline">Тайный</span><span class="hw-line hw-line--grad snowline">Санта</span></span></span>
-      <span class="snowcap snowcap--main" aria-hidden="true"><span class="hero__word snowcap__word"><span class="hw-line hw-line--plain snowline">Тайный</span><span class="hw-line hw-line--grad snowline">Санта</span></span></span>
-      <span class="spray" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <svg class="sweeper" viewBox="0 0 132 96" aria-hidden="true">
-        <!-- кузов -->
-        <rect x="24" y="44" width="66" height="30" rx="11" fill="#0071FF"/>
-        <rect x="24" y="44" width="66" height="13" rx="6.5" fill="#3D93FF"/>
-        <rect x="72" y="34" width="26" height="24" rx="7" fill="#EAF3FF"/>
-        <rect x="76" y="38" width="18" height="12" rx="4" fill="#0B2E6F" opacity=".85"/>
+      <span class="snowpile" aria-hidden="true"></span>
+      <svg class="plow" viewBox="0 0 100 62" aria-hidden="true">
+        <!-- отвал (сгребает снег в кучу) -->
+        <path d="M6 40 L24 34 L26 54 L6 56 Z" fill="#E8F1FF" stroke="#0B2E6F" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M7 40c4-3 9-3 12 0 3-3 8-3 11 0" fill="#FFFFFF" stroke="#BFD8FF" stroke-width="1.6"/>
+        <!-- корпус -->
+        <rect x="24" y="34" width="50" height="20" rx="8" fill="#0071FF"/>
+        <rect x="24" y="34" width="50" height="9" rx="4.5" fill="#3D93FF"/>
+        <!-- кабина -->
+        <rect x="56" y="22" width="22" height="18" rx="6" fill="#EAF3FF" stroke="#0B2E6F" stroke-width="2.2"/>
+        <rect x="60" y="26" width="14" height="9" rx="3" fill="#0B2E6F" opacity=".8"/>
         <!-- мигалка -->
-        <rect x="80" y="27" width="12" height="7" rx="3.5" fill="#FFB020"/>
-        <circle class="sweeper__lamp" cx="86" cy="24.5" r="4.2" fill="#FF7A00"/>
-        <!-- отвал сбоку -->
-        <path d="M12 66h14l6 16H16a5 5 0 0 1-5-5V71a5 5 0 0 1 1-5z" fill="#F1F6FF" stroke="#0B2E6F" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M14 57c3-4 8-4 11 0 3-4 8-4 11 0v9H14z" fill="#FFFFFF"/>
-        <!-- корпус щётки -->
-        <rect x="26" y="72" width="40" height="9" rx="4.5" fill="#0B2E6F"/>
+        <circle class="plow__lamp" cx="67" cy="18" r="3.6" fill="#FF7A00"/>
         <!-- колёса -->
-        <g class="sweeper__wheel" style="transform-origin:38px 78px">
-          <circle cx="38" cy="78" r="10.5" fill="#12203F"/>
-          <circle cx="38" cy="78" r="4" fill="#FFD28A"/>
-          <path d="M38 68.5v19M28.5 78h19" stroke="#8FB3FF" stroke-width="2"/>
+        <g class="plow__wheel" style="transform-origin:36px 54px">
+          <circle cx="36" cy="54" r="6.5" fill="#12203F"/><circle cx="36" cy="54" r="2.4" fill="#FFD28A"/>
         </g>
-        <g class="sweeper__wheel" style="transform-origin:78px 80px">
-          <circle cx="78" cy="80" r="8" fill="#12203F"/>
-          <circle cx="78" cy="80" r="3" fill="#FFD28A"/>
-          <path d="M78 73v14M71 80h14" stroke="#8FB3FF" stroke-width="1.8"/>
+        <g class="plow__wheel" style="transform-origin:64px 55px">
+          <circle cx="64" cy="55" r="5.6" fill="#12203F"/><circle cx="64" cy="55" r="2" fill="#FFD28A"/>
         </g>
-        <!-- вращающаяся щётка -->
-        <g class="sweeper__brush" style="transform-origin:14px 74px">
-          <circle cx="14" cy="74" r="9" fill="#FFFFFF" stroke="#0B2E6F" stroke-width="2.4"/>
-          <path d="M14 65v18M5 74h18M8 68l12 12M20 68 8 80" stroke="#9CC0FF" stroke-width="2.2"/>
-        </g>
-        <rect x="92" y="52" width="12" height="5" rx="2.5" fill="#FF2D72"/>
       </svg>
     </div>
-    <span class="hero__hint">Клик по заголовку — <b>снегоуборщик</b> расчистит буквы ❄️</span>
+    <span class="hero__hint">Клик по заголовку — <b>снегоуборщик</b> сгребёт снег в кучу ❄️</span>
     <p class="hero__sub reveal">Соберите команду, проведите жеребьёвку и обменяйтесь подарками. Онлайн, без регистрации, без рекламы и без подписок — всё, что обычно продают, здесь уже включено.</p>
     <div class="hero__cta reveal">
       <button class="btn btn--primary btn--lg magnet" data-act="create-game"><span>Создать игру «Тайный Санта»</span></button>
