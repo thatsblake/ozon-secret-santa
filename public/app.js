@@ -436,8 +436,8 @@ function landingView() {
       <div class="step"><div style="font-size:26px">🔗</div><h3>Позовите команду</h3><p class="small muted">Одна ссылка — и каждый заходит без пароля и почты, заполняет анкету и вишлист. Новички встраиваются в пары автоматически.</p></div>
       <div class="step"><div style="font-size:26px">🎁</div><h3>Проведите жеребьёвку</h3><p class="small muted">Исключения, ручные пары, перемешивание, анонимный чат, статусы и финальное раскрытие имён с конфетти.</p></div>
     </div>
-    <div class="banner mt24"><div><h2>Поднимается одной командой</h2><p class="lead mt8" style="max-width:620px">Node.js без единого npm-пакета. Данные в <code>data/db.json</code>, шрифты и графика локальные. Внутри сети Ozon — просто <code>npm start</code> и ваш адрес.</p></div>
-      <div class="row"><button class="btn btn--glass" data-act="readme">📄 Инструкция</button><button class="btn btn--primary" data-act="create-game">Начать ✨</button></div></div>
+    <div class="banner mt24"><div><h2>Готовы обменяться подарками?</h2><p class="lead mt8" style="max-width:620px">Создайте игру за минуту, отправьте одну ссылку команде — жеребьёвка, вишлисты и анонимный чат уже внутри.</p></div>
+      <div class="row"><button class="btn btn--primary" data-act="create-game">Начать ✨</button></div></div>
   </div></div>
 
   <div class="footer"><div class="wrap between">
@@ -521,8 +521,7 @@ function joinView() {
         <div class="divider"></div>
         <div class="between"><h3 style="font-size:15px">🪄 Демо-доступ</h3>${tag('можно удалить', 'gold')}</div>
         <p class="small muted mt8">Готовая игра с 6 участниками, жеребьёвкой, вишлистами и чатом. Зайдите кем угодно и посмотрите все функции.</p>
-        <div class="row mt12"><button class="btn btn--glass btn--sm" data-act="demo-login">Выбрать роль</button>
-        <button class="btn btn--ghost btn--sm" data-act="readme">📄 Как развернуть</button></div>
+        <div class="row mt12"><button class="btn btn--glass btn--sm" data-act="demo-login">Выбрать роль</button></div>
       </div>
     </div></div>`;
 }
@@ -1129,7 +1128,6 @@ const ACT = {
   'toggle-sound': () => { S.sound = !S.sound; localStorage.setItem('ss_sound', S.sound ? 'on' : 'off'); if (S.sound) sound('pop'); render(); },
   'leave': () => confirmModal('Выйти из игры?', 'Токены доступа будут удалены с этого устройства. Вы сможете вернуться по своей персональной ссылке.', 'leave-yes'),
   'leave-yes': () => { delete S.tokens[S.slug]; saveTokens(); S.state = null; closeModal(); go(''); },
-  'readme': () => openReadme(),
 
   /* --- создание / вход --- */
   'create-game': () => openCreateGame(),
@@ -1488,16 +1486,6 @@ function openInvite(auto) {
     ${auto ? `<div class="banner-mini mt16"><div><h3>Игра готова 🎄</h3><p>Добавьте участников во вкладке «Участники» или просто отправьте ссылку в рабочий чат.</p></div></div>` : ''}`,
     `<button class="btn btn--glass" data-act="close-modal">Готово</button>`, { wide: true, autofocus: false });
 }
-function openReadme() {
-  modal('📄 Как развернуть у себя', `<div class="small soft" style="line-height:1.8">
-    <p><b>Никаких npm-пакетов, БД и внешних API.</b> Нужен только Node.js 18+.</p>
-    <p class="mt8"><code>npm start</code> → сайт на <code>http://localhost:3000</code>. Внутри сети запустите на сервере и раздайте коллегам адрес. Для красивого поддомена (<code>santa.team.local</code>) заверните порт через nginx / traefik — сам сервер уже слушает <code>0.0.0.0</code>.</p>
-    <p class="mt8">Все данные: <code>data/db.json</code> (создаётся автоматически, сохраняется между перезапусками). Шрифты, иконки и анимации лежат в <code>public/</code> и не делают ни одного запроса наружу.</p>
-    <p class="mt8">Бэкап — кнопка «JSON» в панели организатора, либо просто скопируйте <code>data/db.json</code>. Полная инструкция лежит в файле <code>README.md</code> проекта.</p>
-    <div class="divider"></div><p><b>Безопасность:</b> доступ по случайным токенам в ссылке, участник не получает чужие пары, анонимный чат не читается даже организатором. Пароли и почта не требуются.</p></div>`,
-    `<button class="btn btn--primary" data-act="close-modal">Понятно ✨</button>`, { wide: false });
-}
-
 /* ------------------------------------------------------------- listeners */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
