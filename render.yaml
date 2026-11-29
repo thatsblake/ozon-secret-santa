@@ -4,7 +4,7 @@
 services:
   - type: web
     name: ozon-secret-santa
-    env: node
+    runtime: node
     plan: free
     branch: main
     autoDeploy: true
@@ -17,15 +17,25 @@ services:
       - key: NODE_ENV
         value: production
       # Render сам выставляет PORT; сервер читает process.env.PORT.
+      # Постоянное хранилище БЕЗ оплаты: приватный GitHub-репозиторий как бэкенд.
+      # Значения задаются в Dashboard (sync: false — секреты не попадают в git).
+      - key: GITHUB_DB_REPO
+        sync: false
+      - key: GITHUB_DB_TOKEN
+        sync: false
+      - key: GITHUB_DB_PATH
+        value: data/db.json
+      - key: GITHUB_DB_BRANCH
+        value: main
 
-# ─── Если нужна постоянная база между деплоями (платный план Starter+) ───
-# Раскомментируйте блок ниже и задайте тот же путь в переменной DATA_DIR.
+# ─── Альтернатива: Render Disk (платный план Starter+, нужен только если
+# не хотите использовать GitHub-хранилище). Раскомментируйте блок и DATA_DIR.
 #   disk:
 #     name: santa-data
 #     mountPath: /opt/render/project/src/data
 #     sizeGB: 1
-# и добавьте в envVars:
 #   - key: DATA_DIR
 #     value: /opt/render/project/src/data
-# На бесплатном плане ФС эфемерна: после редеплоя data/db.json создаётся заново
-# (демо-игра поднимается автоматически). Для теста этого достаточно.
+#
+# Без диска и без GITHUB_DB_* файловая система free-плана эфемерна: после
+# редеплоя data/db.json создаётся заново (демо-игра поднимается сама).

@@ -31,7 +31,14 @@ function base(ownerId, runtimeField) {
     autoDeployTrigger: 'commit',               // каждый git push → автодеплой
     envVars: [
       { key: 'NODE_VERSION', value: '20' },
-      { key: 'NODE_ENV', value: 'production' }
+      { key: 'NODE_ENV', value: 'production' },
+      // бесплатное постоянное хранилище: приватный GitHub-репозиторий
+      ...(process.env.GITHUB_DB_TOKEN ? [
+        { key: 'GITHUB_DB_REPO', value: process.env.GITHUB_DB_REPO || `${REPO}` },
+        { key: 'GITHUB_DB_TOKEN', value: process.env.GITHUB_DB_TOKEN },
+        { key: 'GITHUB_DB_PATH', value: 'data/db.json' },
+        { key: 'GITHUB_DB_BRANCH', value: 'main' }
+      ] : [])
     ],
     serviceDetails: {
       [runtimeField]: 'node',

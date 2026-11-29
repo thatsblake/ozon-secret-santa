@@ -1,0 +1,33 @@
+# GitHub Actions CI. Чтобы включить: скопируйте этот файл в .github/workflows/ci.yml
+# (веб-интерфейс GitHub → Add file → Create new file → путь .github/workflows/ci.yml).
+# В репозитории он лежит здесь, потому что заливка по токену без scope `workflow`
+# не может создавать файлы внутри .github/workflows.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Проверка синтаксиса
+        run: npm run check
+      - name: Запуск сервера
+        run: |
+          node server.js & 
+          for i in $(seq 1 30); do
+            sleep 1
+            curl -fsS http://localhost:3000/api/health && break
+          done
+      - name: Smoke-тесты API
+        run: npm test
+      - name: Логи при падении
+        if: failure()
+        run: cat data/db.json 2>/dev/null | head -50

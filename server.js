@@ -26,10 +26,117 @@ try {
   if (parsed && parsed.games) DB = parsed;
 } catch (_) { /* первый запуск */ }
 
+/* -------------------------------------------------------------------------
+   ХРАНИЛИЩЕ БЕЗ ОПЛАТЫ
+   1. Локальный диск (data/db.json) — всегда источник правды в рантайме.
+   2. Если задан GITHUB_DB_TOKEN (и GITHUB_DB_REPO), при старте БД подтягивается
+      из приватного/публичного репозитория через GitHub Contents API, а изменения
+      раз в DATA_SYNC_MS отправляются обратно. Так данные переживают редеплой и
+      засыпание free-плана Render. Без токена сервер работает как обычно.
+   ------------------------------------------------------------------------- */
+const GH_TOKEN = process.env.GITHUB_DB_TOKEN || '';
+const GH_REPO = process.env.GITHUB_DB_REPO || '';
+const GH_BRANCH = process.env.GITHUB_DB_BRANCH || 'main';
+const GH_PATH = process.env.GITHUB_DB_PATH || 'data/db.json';
+const SYNC_MS = Math.max(3000, Number(process.env.DATA_SYNC_MS || 15000));
+const REMOTE = !!(GH_TOKEN && GH_REPO);
+let ghSha = null;
+let dirty = false;
+let syncing = false;
+let lastSyncAt = 0;
+let lastSyncError = '';
+
+const b64 = s => Buffer.from(s, 'utf8').toString('base64');
+const unb64 = s => Buffer.from(s, 'base64').toString('utf8');
+
+async function ghFetch(method, body) {
+  const url = `https://api.github.com/repos/${GH_REPO}/contents/${encodeURI(GH_PATH)}`;
+  const r = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${GH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'ozon-secret-santa',
+      'Content-Type': 'application/json'
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return r;
+}
+
+async function remotePull() {
+  if (!REMOTE) return false;
+  try {
+    const r = await ghFetch('GET');
+    if (r.status === 404) { ghSha = null; return false; }          // файла ещё нет — создадим при первом save
+    if (!r.ok) { lastSyncError = `pull HTTP ${r.status}`; return false; }
+    const j = await r.json();
+    ghSha = j.sha || null;
+    const parsed = JSON.parse(unb64(j.content || ''));
+    if (parsed && parsed.games) {
+      DB = parsed;
+      try { fs.writeFileSync(DB_FILE, JSON.stringify(DB, null, 2)); } catch (_) {}
+      lastSyncAt = now(); lastSyncError = '';
+      return true;
+    }
+  } catch (e) { lastSyncError = String(e.message || e); }
+  return false;
+}
+
+async function remotePush(reason = 'auto') {
+  if (!REMOTE || syncing) return false;
+  syncing = true;
+  try {
+    const content = JSON.stringify(DB, null, 2);
+    let r = await ghFetch('PUT', {
+      message: `db: ${reason} · ${new Date().toISOString()}`,
+      content: b64(content),
+      branch: GH_BRANCH,
+      ...(ghSha ? { sha: ghSha } : {})
+    });
+    if (r.status === 409 || r.status === 422) {   // файл изменился извне — перечитываем sha и пробуем снова
+      await remotePull();
+      r = await ghFetch('PUT', {
+        message: `db: ${reason} · ${new Date().toISOString()}`,
+        content: b64(content), branch: GH_BRANCH, ...(ghSha ? { sha: ghSha } : {})
+      });
+    }
+    if (!r.ok) { lastSyncError = `push HTTP ${r.status} ${(await r.text()).slice(0, 160)}`; return false; }
+    const j = await r.json();
+    ghSha = j.content?.sha || ghSha;
+    dirty = false; lastSyncAt = now(); lastSyncError = '';
+    return true;
+  } catch (e) { lastSyncError = String(e.message || e); return false; }
+  finally { syncing = false; }
+}
+
 function save() {
   const tmp = DB_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(DB, null, 2));
   fs.renameSync(tmp, DB_FILE);
+  dirty = true;
+  scheduleSync();
+}
+
+let syncTimer = null;
+function scheduleSync() {
+  if (!REMOTE || syncTimer) return;
+  syncTimer = setTimeout(() => { syncTimer = null; remotePush('auto'); }, SYNC_MS);
+  if (syncTimer.unref) syncTimer.unref();
+}
+
+function storageInfo() {
+  return {
+    mode: REMOTE ? 'github' : 'disk',
+    repo: REMOTE ? GH_REPO : null,
+    path: REMOTE ? GH_PATH : null,
+    branch: REMOTE ? GH_BRANCH : null,
+    pending: dirty,
+    lastSyncAt,
+    lastSyncError,
+    syncMs: REMOTE ? SYNC_MS : null
+  };
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -630,7 +737,15 @@ async function api(req, res, url) {
 
   // --- публичное -------------------------------------------------------
   if (p[0] === 'health' && method === 'GET') {
-    return ok(res, { status: 'ok', uptime: Math.round(process.uptime()), games: Object.keys(DB.games).length, version: '1.0.0' });
+    return ok(res, { status: 'ok', uptime: Math.round(process.uptime()), games: Object.keys(DB.games).length, version: '1.1.0', storage: storageInfo() });
+  }
+  if (p[0] === 'storage' && method === 'GET') {
+    return ok(res, { storage: storageInfo() });
+  }
+  if (p[0] === 'storage' && p[1] === 'sync' && method === 'POST') {
+    if (!REMOTE) return fail(res, 400, 'Синхронизация не настроена (нет GITHUB_DB_TOKEN)');
+    const done = await remotePush('manual');
+    return done ? ok(res, { storage: storageInfo() }) : fail(res, 502, lastSyncError || 'Не удалось сохранить в GitHub');
   }
   if (p[0] === 'bootstrap' && method === 'GET') {
     return ok(res, {
@@ -1108,10 +1223,23 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-seedDemo();
-server.listen(PORT, HOST, () => {
-  console.log(`\n  🎄 OZON · SECRET SANTA`);
-  console.log(`  ➜  http://localhost:${PORT}`);
-  console.log(`  ➜  данные: ${DB_FILE}`);
-  console.log(`  ➜  игр: ${Object.keys(DB.games).length}\n`);
-});
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    if (REMOTE && dirty) { try { await remotePush('shutdown'); } catch (_) {} }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 4000);
+  });
+}
+(async () => {
+  if (REMOTE) {
+    const pulled = await remotePull();
+    console.log(pulled ? `  ☁  БД загружена из ${GH_REPO}/${GH_PATH}` : '  ☁  GitHub-хранилище пустое — создам при первом сохранении');
+  }
+  seedDemo();
+  server.listen(PORT, HOST, () => {
+    console.log(`\n  🎄 OZON · SECRET SANTA`);
+    console.log(`  ➜  http://localhost:${PORT}`);
+    console.log(`  ➜  данные: ${DB_FILE}${REMOTE ? ' (+ синхронизация в GitHub каждые ' + Math.round(SYNC_MS / 1000) + ' с)' : ''}`);
+    console.log(`  ➜  игр: ${Object.keys(DB.games).length}\n`);
+  });
+})();
