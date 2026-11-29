@@ -49,9 +49,24 @@ git add -A && git commit -m "поменял цвет кнопок" && git push
 
 ---
 
-## Вариант Б — я запушу за вас
+## Вариант Б — деплой одной командой (со скриптами)
 
-Пришлите в чат **fine-grained Personal Access Token** с правами `Contents: read/write` на новый репозиторий (создайте его заранее пустым) и его URL — я сделаю `git remote add` + `git push` сам. Для создания сервиса на Render дополнительно нужен **Render API Key** (Dashboard → Account Settings → API Keys): через `POST /v1/services` я подниму сервис и привяжу репозиторий. Токены лучше с ограниченным сроком и удалить после деплоя.
+В репозитории уже лежат готовые скрипты, им нужны только два значения:
+
+```bash
+GITHUB_TOKEN=github_pat_xxx GITHUB_REPO=owner/repo bash scripts/push-github.sh
+RENDER_API_KEY=rnd_xxx       GITHUB_REPO=owner/repo node scripts/create-render-service.js
+```
+
+- `scripts/push-github.sh` — пушит код, **не оставляет токен в `.git/config`** (сразу сбрасывает URL на обычный https) и проверяет результат через GitHub API.
+- `scripts/create-render-service.js` — сам получает `ownerId` через `/v1/owners`, создаёт `web_service` (Node 20, free, `/api/health`, `autoDeployTrigger: commit`) и печатает URL и dashboard-ссылку. Схема взята из официальной документации Render API.
+
+Можно запустить эти две строки у себя в терминале и **не передавать токены в чат** — это безопаснее. Если хотите, чтобы запустил я, пришлите в чат:
+
+1. URL пустого репозитория (`https://github.com/…/…`) и **fine-grained PAT** с правом `Contents: read/write` только на него;
+2. **Render API Key** из Dashboard → Account Settings → API Keys.
+
+Оба секрета лучше с коротким сроком жизни и удалить сразу после деплоя. Важное условие для Render API: GitHub-аккаунт должен быть подключён к Render (иначе сервис не увидит репозиторий) — в этом случае надёжнее Вариант А с Blueprint, он подключит доступ сам.
 
 Если не хотите передавать токены — достаточно варианта А, он занимает пару минут.
 
