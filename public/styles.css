@@ -428,7 +428,14 @@ body[data-mode="day"] .input,body[data-theme="frost"] .input,body[data-mode="day
 }
 @media(max-width:720px){
   .wrap{padding:0 16px}
-  .topbar__inner{padding:8px 12px;gap:8px;min-height:0;flex-wrap:wrap}
+  /* шапка: одна строка, без переносов — контент не уезжает под неё */
+  .topbar__inner{padding:8px 12px;gap:8px;min-height:56px;flex-wrap:nowrap;overflow:hidden}
+  .topbar{min-height:56px}
+  .topbar .logo{flex:1 1 auto;min-width:0;overflow:hidden}
+  .topbar .logo__sub,.topbar .logo__dot{display:none}
+  .nav-actions{flex:none;gap:4px}
+  .nav-actions .icon-btn{width:28px;height:28px;font-size:12px;border-radius:8px}
+  .nav-actions .btn--sm{padding:6px 10px;font-size:11px}
   .logo{font-size:13px;gap:7px}.logo__mark{width:30px;height:30px;border-radius:10px}
   .logo__mark svg{width:18px;height:18px}
   .nav-actions{gap:5px}.icon-btn{width:32px;height:32px;font-size:14px;border-radius:10px}
