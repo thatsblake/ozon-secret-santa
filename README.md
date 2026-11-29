@@ -135,6 +135,10 @@ npm test          # 26 сценариев API (при запущенном се�
 
 ## Доступ из России и адрес сайта
 
+**Рабочий адрес: https://ozon-santa.pages.dev** — открывается из РФ без VPN.
+Cloudflare Pages проксирует запросы на Render (`edge/pages/_worker.js` уже задеплоен).
+API живёт на том же домене: `https://ozon-santa.pages.dev/api/...`
+
 `*.onrender.com` в РФ блокируется по IP, поэтому основной адрес — через Cloudflare
 (он в России работает). Два варианта, оба бесплатные:
 
