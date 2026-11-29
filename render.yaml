@@ -27,6 +27,9 @@ services:
         value: data/db.json
       - key: GITHUB_DB_BRANCH
         value: main
+      # встроенный будильник: сайт не засыпает после 15 минут простоя
+      - key: KEEPALIVE_MIN
+        value: "10"
 
 # ─── Альтернатива: Render Disk (платный план Starter+, нужен только если
 # не хотите использовать GitHub-хранилище). Раскомментируйте блок и DATA_DIR.

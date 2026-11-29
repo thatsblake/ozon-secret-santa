@@ -53,9 +53,15 @@ async function api(path, opts = {}) {
   const toks = [t.admin, t.participant].filter(Boolean);
   if (toks.length) headers['X-Auth-Token'] = toks.join(',');
   let r;
+  const ctrl = opts.timeout ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeout) : null;
   try {
-    r = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
-  } catch (e) { toast('Сервер недоступен', 'err'); throw e; }
+    r = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctrl ? ctrl.signal : undefined });
+  } catch (e) {
+    if (opts.noToast) throw e;
+    toast(e && e.name === 'AbortError' ? 'Сервер просыпается слишком долго — попробуйте ещё раз' : 'Сервер недоступен', 'err');
+    throw e;
+  } finally { if (timer) clearTimeout(timer); }
   let j;
   try { j = await r.json(); } catch (_) { j = { ok: false, error: 'Некорректный ответ' }; }
   if (!r.ok || j.ok === false) { toast(j.error || 'Ошибка запроса', 'err'); throw new Error(j.error || 'Ошибка'); }
@@ -67,13 +73,26 @@ async function raw(path) {
   return r;
 }
 
+/* Демо на free-плане Render может «просыпаться» до минуты: сначала пингуем
+   /api/health, при неудаче повторяем запрос — второй раз обычно мгновенно. */
+async function fetchDemo() {
+  const attempt = (timeout) => api('/api/demo', { slug: '__none__', timeout, noToast: true });
+  try { return await attempt(60000); }
+  catch (e) {
+    // сервер, скорее всего, ещё поднимается — даём ему второй шанс
+    await new Promise(r => setTimeout(r, 1500));
+    return attempt(60000);
+  }
+}
+
 /* ---------------------------------------------------------------- toast */
-function toast(text, kind = 'ok') {
+function toast(text, kind = 'ok', ttl = 3200) {
   const el = document.createElement('div');
   el.className = 'toast toast--' + (kind === 'err' ? 'err' : 'ok');
   el.innerHTML = `<span>${kind === 'err' ? '⚠️' : '✨'}</span><span>${esc(text)}</span>`;
   $('#toasts').appendChild(el);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 3200);
+  if (ttl > 0) setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ttl);
+  return el;
 }
 function copy(text, el) {
   const done = () => { toast('Скопировано'); if (el) { el.classList.add('copy-flash'); setTimeout(() => el.classList.remove('copy-flash'), 550); } sound(); };
@@ -214,8 +233,12 @@ function parseRoute() {
     if (u) { T(S.slug).participant = u; saveTokens(); }
     if (a || u) history.replaceState(null, '', location.pathname + '#/g/' + S.slug);
     if (parts[2]) S.view = parts[2];
+    // переход по ссылке: мягко предупреждаем, если сервер ещё спит
+    const w = setTimeout(() => { if (!S.state) toast('Сервер просыпается, это до минуты…', 'ok', 8000); }, 6000);
+    S._wakeTimer = w;
     return;
   }
+  if (S._wakeTimer) { clearTimeout(S._wakeTimer); S._wakeTimer = null; }
   if (parts[0] === 'randomizer') { S.route = 'randomizer'; return; }
   S.route = 'landing';
 }
@@ -225,10 +248,15 @@ function go(to) {
 }
 addEventListener('hashchange', () => { parseRoute(); bootRoute(); });
 
+/* Прогрев: показываем кнопки сразу, а спящий free-сервер будим пингом. */
+function warmUp() {
+  fetch('/api/health', { cache: 'no-store' }).catch(() => {});
+}
+
 async function bootRoute() {
   closeModal();
   if (S.route === 'game') { await loadState(); }
-  else { stopStream(); if (!S.boot) await loadBoot(); }
+  else { warmUp(); stopStream(); if (!S.boot) await loadBoot(); }
   render();
 }
 async function loadBoot() {
@@ -1150,18 +1178,30 @@ const ACT = {
     if (!s.admin && !s.me) { S.tokens[S.slug] = { admin: '', participant: '' }; saveTokens(); return toast('Ключ не подошёл', 'err'); }
     S.state = s; startStream(); render(); toast('Доступ восстановлен ✨');
   },
-  'demo-login': async () => {
+  'demo-login': async el => {
+    const btn = el && el.closest ? el.closest('button') : null;
+    const label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Открываю демо…'; }
+    const note = toast('Загружаю демо…', 'ok', 0);
     try {
-      const d = await api('/api/demo', { slug: '__none__' });
+      const d = await fetchDemo();
+      if (note) note.remove();
       modal('🪄 Демо-доступ', `<p class="small muted">Готовая игра «${esc(d.slug)}» с шестью участниками, проведённой жеребьёвкой, вишлистами, опросом и анонимным чатом. Выберите, кем зайти — можно переключаться сколько угодно.</p>
         <div class="mt16"><div class="panel__title">👑 Организатор</div>
         <button class="btn btn--primary btn--block mt8" data-act="demo-as" data-kind="admin" data-token="${esc(d.adminToken)}">Войти как организатор (все premium-функции)</button></div>
         <div class="mt16"><div class="panel__title">👥 Участники</div><div class="row mt8">${d.users.map(u => `<button class="chip" data-act="demo-as" data-kind="user" data-token="${esc(u.token)}">${esc(u.avatar)} ${esc(u.name)}</button>`).join('')}</div></div>`,
         '', { wide: false });
-    } catch (_) {}
+    } catch (e) {
+      if (note) note.remove();
+      toast(e && e.name === 'AbortError'
+        ? 'Free-сервер Render просыпается до минуты. Нажмите ещё раз — второй раз откроется мгновенно'
+        : 'Не удалось загрузить демо: ' + (e && e.message ? e.message : 'ошибка сети'), 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
   },
   'demo-as': async el => {
-    const d = await api('/api/demo', { slug: '__none__' });
+    const d = await fetchDemo();
     S.slug = d.slug;
     T(d.slug)[el.dataset.kind === 'admin' ? 'admin' : 'participant'] = el.dataset.token;
     saveTokens(); closeModal(); S.view = el.dataset.kind === 'admin' ? 'admin' : 'home';

@@ -16,6 +16,11 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PORT = Number(process.env.PORT || 3000);
+// Free-план Render засыпает после ~15 минут простоя. Встроенный «будильник»
+// раз в KEEPALIVE_MIN минут дёргает собственный /api/health, чтобы сайт
+// открывался мгновенно. Выключается переменной KEEPALIVE_MIN=0.
+const KEEPALIVE_MIN = Number(process.env.KEEPALIVE_MIN ?? 10);
+const SELF_URL = process.env.SELF_URL || (process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 const HOST = process.env.HOST || '0.0.0.0';
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -1241,5 +1246,14 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
     console.log(`  ➜  http://localhost:${PORT}`);
     console.log(`  ➜  данные: ${DB_FILE}${REMOTE ? ' (+ синхронизация в GitHub каждые ' + Math.round(SYNC_MS / 1000) + ' с)' : ''}`);
     console.log(`  ➜  игр: ${Object.keys(DB.games).length}\n`);
+    if (KEEPALIVE_MIN > 0 && SELF_URL) {
+      const ms = KEEPALIVE_MIN * 60 * 1000;
+      const ping = () => fetch(SELF_URL + '/api/health', { headers: { 'User-Agent': 'santa-keepalive' } })
+        .then(r => console.log(`  ⏰ keepalive ${r.status} · ${new Date().toISOString()}`))
+        .catch(e => console.log('  ⏰ keepalive ошибка:', e.message));
+      setTimeout(ping, 60 * 1000).unref?.();
+      setInterval(ping, ms).unref?.();
+      console.log(`  ➜  keepalive: каждые ${KEEPALIVE_MIN} мин → ${SELF_URL}/api/health\n`);
+    }
   });
 })();
