@@ -421,7 +421,12 @@ body[data-mode="day"] .input,body[data-theme="frost"] .input,body[data-mode="day
   .grid--4{grid-template-columns:repeat(2,1fr)}.grid--3{grid-template-columns:repeat(2,1fr)}
   .kpi-grid{grid-template-columns:repeat(3,1fr)}
   .game-shell{grid-template-columns:1fr}
-  .sidebar{position:static;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:10px}
+  /* на мобилке меню — одна горизонтальная прокручиваемая полоса */
+  .sidebar{position:static;display:flex;flex-wrap:nowrap;gap:6px;align-items:center;padding:8px;
+    overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .sidebar::-webkit-scrollbar{display:none}
+  .side-link{white-space:nowrap;flex:none}
+  .sidebar::after{content:'';flex:none;width:2px}
   .side-brand,.side-label,.side-foot{display:none}
   .side-link{width:auto;padding:9px 11px}
   .side-link .badge-num{margin-left:2px}
