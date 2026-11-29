@@ -51,7 +51,13 @@ git add -A && git commit -m "поменял цвет кнопок" && git push
 
 ## Вариант Б — деплой одной командой (со скриптами)
 
-В репозитории уже лежат готовые скрипты, им нужны только два значения:
+Самый быстрый путь — один скрипт: он сам создаст репозиторий, запушит код и (если дан ключ Render) поднимет сервис:
+
+```bash
+GITHUB_TOKEN=github_pat_xxx RENDER_API_KEY=rnd_xxx bash scripts/deploy.sh
+```
+
+Ниже — то же самое по шагам, если нужно управлять каждым этапом отдельно:
 
 ```bash
 GITHUB_TOKEN=github_pat_xxx GITHUB_REPO=owner/repo bash scripts/push-github.sh
