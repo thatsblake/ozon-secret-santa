@@ -138,153 +138,237 @@ function sound(kind = 'click') {
   } catch (_) {}
 }
 
-/* ------------------------------------------------- snow на буквах героя */
+/* ------------------------------------------------- снег на буквах героя */
 function initHeroSnow() {
   const stack = document.getElementById('hero-stack');
   if (!stack || stack.dataset.ready === '1') return;
   stack.dataset.ready = '1';
   const word = stack.querySelector('.hero__word');
-  const plow = stack.querySelector('.plow');
-  const pile = stack.querySelector('.snowpile');
+  const cv = stack.querySelector('.snowfx');
+  const ctx = cv.getContext('2d');
+  const icBox = stack.querySelector('.icicles');
+  const peng = stack.querySelector('.penguin');
+  const ball = stack.querySelector('.snowball');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mctx = document.createElement('canvas').getContext('2d');
-  let caps = [];
-  const SWEEP_MS = 3200;
-  let phase = 'snow', tStart = 0, raf = null;
 
-  // разбиваем строки на буквы, чтобы у каждой был свой контур
-  function split() {
-    if (stack.dataset.split === '1') return;
-    for (const line of word.querySelectorAll('[data-line]')) {
-      const txt = line.textContent;
-      line.textContent = '';
-      for (const ch of txt) {
-        const sp = document.createElement('span');
-        sp.className = 'gl';
-        sp.textContent = ch === ' ' ? '\u00A0' : ch;
-        line.appendChild(sp);
-      }
-    }
-    stack.dataset.split = '1';
-  }
+  let W = 0, H = 0, dpr = Math.min(devicePixelRatio || 1, 2);
+  let caps = [];          // сегменты сугробов: {x0,x1,top,bot}
+  let snowLine = 40, wipe = 0;   // wipe: 0..1 — сколько снега уже счищено
+  let state = 'idle', t0 = 0, raf = null;
 
-  function buildCaps() {
-    stack.querySelectorAll('.snowcap').forEach(el => el.remove());
-    caps = [];
+  function measure() {
     const sr = stack.getBoundingClientRect();
-    const lines = [...word.querySelectorAll('[data-line]')];
+    W = Math.max(1, Math.round(sr.width));
+    H = Math.max(1, Math.round(sr.height));
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    caps = [];
+    const lines = [...word.querySelectorAll('[data-line]')];
+    let minTop = Infinity;
     lines.forEach((line, li) => {
       const cs = getComputedStyle(line);
-      const fontPx = parseFloat(cs.fontSize);
-      mctx.font = `${cs.fontStyle} ${cs.fontWeight} ${fontPx}px ${cs.fontFamily}`;
-      const lr = line.getBoundingClientRect();
-      const lh = lr.height;
-      const fb = mctx.measureText('НЙ');
-      const A = fb.fontBoundingBoxAscent || fontPx * .8;
-      const D = fb.fontBoundingBoxDescent || fontPx * .2;
+      const fs = parseFloat(cs.fontSize);
+      const font = `${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+      mctx.font = font;
+      const r = line.getBoundingClientRect();
+      const lh = r.height;
+      const base = mctx.measureText('НЙ');
+      const A = base.fontBoundingBoxAscent || fs * .8, D = base.fontBoundingBoxDescent || fs * .2;
       const baseline = (lh - (A + D)) / 2 + A;
-
-      for (const gl of line.querySelectorAll('.gl')) {
-        const ch = gl.textContent;
-        if (!ch.trim()) continue;
-        const glr = gl.getBoundingClientRect();
+      const full = mctx.measureText(line.textContent).width;
+      let x = r.left - sr.left + (r.width - full) / 2;
+      const yLine = r.top - sr.top;
+      for (const ch of line.textContent) {
         const m = mctx.measureText(ch);
-        const asc = m.actualBoundingBoxAscent || fontPx * .7;
-        const inkL = m.actualBoundingBoxLeft || 0, inkR = m.actualBoundingBoxRight || m.width;
-        const inkW = Math.max(4, inkL + inkR);
-        const inkTopAbs = glr.top - sr.top + baseline - asc;   // верх контура буквы
-        const inkCxAbs = glr.left - sr.left + (glr.width - m.width) / 2 + (inkR - inkL) / 2;
-
-        const capH = Math.max(7, fontPx * (asc > fontPx * .62 ? .155 : .12));
-        const el = document.createElement('span');
-        el.className = 'snowcap';
-        const jitter = (Math.random() * .06 - .03);
-        const w = inkW * (0.94 + jitter);
-        el.style.left = (inkCxAbs - w / 2) + 'px';
-        el.style.top = (inkTopAbs - capH * .06) + 'px';
-        el.style.width = w + 'px';
-        el.style.height = capH + 'px';
-        el.dataset.line = li;
-        el.style.setProperty('--rot', (Math.random() * 3 - 1.5).toFixed(2) + 'deg');
-        stack.insertBefore(el, word.nextSibling);
-        caps.push(el);
+        const w = m.width;
+        if (ch.trim()) {
+          const asc = m.actualBoundingBoxAscent || fs * .7;
+          const inkTop = yLine + baseline - asc;
+          const tall = asc > fs * .62;
+          const thick = fs * (tall ? .165 : .135);
+          const lift = 2.2;
+          caps.push({
+            li, ch, x0: x - w * .045, x1: x + w * 1.045,
+            top: inkTop - lift, bot: inkTop + thick,
+            fs, seed: Math.random() * 100
+          });
+          minTop = Math.min(minTop, inkTop - lift);
+        }
+        x += w;
       }
-      // линия, по которой едет машина (верх контура первой строки)
-      if (li === 0) stack.dataset.snowLine = String(Math.round(lr.top - sr.top + baseline - (mctx.measureText('Т').actualBoundingBoxAscent || fontPx * .72)));
     });
-    placePlow(0);
-    stack.style.setProperty('--snowline', String(Number(stack.dataset.snowLine || 30) - 16));
+    snowLine = minTop === Infinity ? 40 : minTop;
+    buildIcicles();
+    draw();
+    placePeng(-999);
   }
 
-  function placePlow(p) {
+  function capPath(c) {
+    const { x0, x1, top, bot, seed } = c;
+    const w = x1 - x0;
+    const rTop = Math.min(w * .5, (bot - top) * .95);
+    ctx.beginPath();
+    ctx.moveTo(x0, bot);
+    // волнистый низ
+    const steps = Math.max(3, Math.round(w / 6));
+    for (let i = 0; i <= steps; i++) {
+      const px = x0 + (w * i) / steps;
+      const wob = Math.sin(px * .16 + seed) * 1.6 + Math.sin(px * .43 + seed * 1.7) * .9;
+      ctx.lineTo(px, bot + wob);
+    }
+    // правая «щека» вверх и купол
+    ctx.quadraticCurveTo(x1 + 1, top + (bot - top) * .45, x1 - rTop * .35, top);
+    ctx.quadraticCurveTo((x0 + x1) / 2, top - (bot - top) * .28, x0 + rTop * .35, top);
+    ctx.quadraticCurveTo(x0 - 1, top + (bot - top) * .45, x0, bot);
+    ctx.closePath();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const front = wipe * (W + 40) - 10;   // всё левее этой линии уже расчищено
+    const keepFrom = Math.max(0, Math.min(W, front));
+    // тень под сугробами
+    ctx.save();
+    ctx.shadowColor = 'rgba(5,18,46,.55)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 5;
+    const grd = ctx.createLinearGradient(0, snowLine - 6, 0, snowLine + 34);
+    grd.addColorStop(0, '#FFFFFF');
+    grd.addColorStop(.45, '#F6FBFF');
+    grd.addColorStop(.8, '#DFEEFF');
+    grd.addColorStop(1, '#C9DFFA');
+    for (const c of caps) {
+      if (c.x1 < keepFrom) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(keepFrom, 0, Math.max(0, W - keepFrom), H);
+      ctx.clip();
+      capPath(c);
+      ctx.fillStyle = grd;
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    // тонкая ледяная кромка + блик
+    ctx.save();
+    for (const c of caps) {
+      if (c.x1 < keepFrom) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(keepFrom, 0, Math.max(0, W - keepFrom), H);
+      ctx.clip();
+      capPath(c);
+      ctx.strokeStyle = 'rgba(128,172,238,.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    // снежная пыль на кромке
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const c of caps) {
+      if (c.x1 < keepFrom) continue;
+      for (let i = 0; i < 3; i++) {
+        const px = c.x0 + ((i + .5) / 3) * (c.x1 - c.x0);
+        if (px < keepFrom) continue;
+        const py = c.bot - 1 + Math.sin(px * .2 + c.seed) * 1.4;
+        ctx.beginPath();
+        ctx.arc(px, py, 1 + Math.random() * .6, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function buildIcicles() {
+    icBox.innerHTML = '';
     const sr = stack.getBoundingClientRect();
-    const snowLine = Number(stack.dataset.snowLine || 30);
-    const pw = plow.offsetWidth || 44, ph = plow.offsetHeight || 30;
-    const x = p * (sr.width + pw * 1.4) - pw * 1.15;
-    plow.style.transform = `translate3d(${x.toFixed(1)}px, ${(snowLine - ph * .82).toFixed(1)}px, 0)`;
+    // сосульки свисают с нижней кромки снежных шапок
+    const picks = caps.filter(c => c.x1 - c.x0 > 18);
+    for (const c of picks) {
+      const n = Math.random() < .55 ? 1 : 2;
+      for (let i = 0; i < n; i++) {
+        const el = document.createElement('i');
+        const w = c.x1 - c.x0;
+        const px = c.x0 + w * (.25 + Math.random() * .5);
+        el.style.left = px.toFixed(1) + 'px';
+        el.style.top = (c.bot + 1).toFixed(1) + 'px';
+        el.style.height = (6 + Math.random() * 11).toFixed(1) + 'px';
+        el.style.width = (2 + Math.random() * 1.8).toFixed(1) + 'px';
+        el.style.animationDelay = (-Math.random() * 3).toFixed(1) + 's';
+        icBox.appendChild(el);
+      }
+    }
+  }
+
+  function placePeng(x) {
+    const ph = peng.offsetHeight || 56;
+    peng.style.transform = `translate3d(${x.toFixed(1)}px, ${(snowLine + 12 - ph * .93).toFixed(1)}px, 0)`;
   }
 
   function step(ts) {
-    if (phase === 'sweeping') {
-      const t = Math.min(1, (ts - tStart) / SWEEP_MS);
-      const ease = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const sr = stack.getBoundingClientRect();
-      const front = ease * (sr.width + 60) - 30;
-      // снег исчезает по мере проезда, а перед отвалом растёт куча
-      const reach = sr.width * 0.16;
-      caps.forEach(el => {
-        const cx = parseFloat(el.style.left) + parseFloat(el.style.width) / 2;
-        const d = front - cx;
-        if (d > 0) {
-          const k = Math.min(1, d / reach);
-          el.style.opacity = String(1 - k);
-          el.style.transform = `scale(${(1 - .45 * k).toFixed(2)}) translateY(${(-4 * k).toFixed(1)}px)`;
-        }
-      });
-      // растущая куча ровно перед машиной
-      const grown = Math.min(1, ease * 1.05);
-      pile.style.opacity = String(grown > .02 ? 1 : 0);
-      const pileY = Number(stack.dataset.snowLine || 30) - pile.offsetHeight * .82;
-      pile.style.transform = `translate3d(${(front - pile.offsetWidth * .5).toFixed(1)}px, ${pileY.toFixed(1)}px, 0) scale(${(0.35 + .65 * grown).toFixed(2)})`;
-      pile.dataset.y = pileY.toFixed(1);
-      placePlow(ease);
-      plow.style.opacity = ease < .04 ? String(ease / .04) : (ease > .96 ? String((1 - ease) / .04) : '1');
-      if (t >= 1) {
-        phase = 'pile'; tStart = ts;
-        // финальная куча у правого края
-        pile.style.transform = `translate3d(${(sr.width - pile.offsetWidth * 1.02).toFixed(1)}px, ${(Number(stack.dataset.snowLine || 30) - pile.offsetHeight * .82).toFixed(1)}px, 0) scale(1)`;
-        stack.classList.add('is-piled');
-      }
-    } else if (phase === 'pile') {
-      if (ts - tStart > 2200) { phase = 'regrow'; tStart = ts; stack.classList.remove('is-piled'); stack.classList.add('is-regrow'); plow.style.opacity = '0'; pile.style.opacity = '0'; }
-    } else if (phase === 'regrow') {
-      if (ts - tStart > 1000) {
-        stack.classList.remove('is-regrow', 'is-swept');
-        buildCaps();
-        phase = 'snow'; tStart = ts;
-      }
+    if (!t0) t0 = ts;
+    const sr = stack.getBoundingClientRect();
+    const pw = peng.offsetWidth || 46;
+
+    if (state === 'walk') {
+      const p = Math.min(1, (ts - t0) / 4600);
+      const x = -pw * .7 + p * (sr.width + pw * 1.4);
+      placePeng(x);
+      peng.style.opacity = '1';
+      peng.classList.add('is-walking');
+      wipe = Math.max(0, Math.min(1, (x + pw * .35) / (sr.width + 40)));
+      draw();
+      const rad = 5 + 9 * Math.min(1, p * 1.3);
+      ball.style.opacity = p > .03 ? '1' : '0';
+      ball.style.width = ball.style.height = (rad * 2.1) + 'px';
+      ball.style.transform = `translate3d(${(x + pw * 1.0).toFixed(1)}px, ${(snowLine + 18 - rad).toFixed(1)}px, 0)`;
+      if (p >= 1) { state = 'throw'; t0 = ts; }
+    } else if (state === 'throw') {
+      const p = Math.min(1, (ts - t0) / 650);
+      peng.classList.remove('is-walking');
+      peng.classList.add('is-throw');
+      const x = sr.width + pw * .12;
+      placePeng(x);
+      ball.style.opacity = String(1 - p * .8);
+      ball.style.transform = `translate3d(${(x - pw * .2 - p * pw * 1.5).toFixed(1)}px, ${(snowLine + 18 - Math.sin(p * Math.PI) * 42).toFixed(1)}px, 0)`;
+      if (p >= 1) { state = 'done'; t0 = ts; peng.classList.remove('is-throw'); ball.style.opacity = '0'; }
+    } else if (state === 'done') {
+      wipe = 1; draw();
+      if (ts - t0 > 2400) { state = 'regrow'; t0 = ts; }
+    } else if (state === 'regrow') {
+      const p = Math.min(1, (ts - t0) / 1000);
+      wipe = 1 - p; draw();
+      if (p >= 1) { state = 'idle'; wipe = 0; draw(); stack.classList.remove('is-swept'); }
+    } else {
+      peng.style.opacity = '0';
     }
     raf = requestAnimationFrame(step);
   }
 
   function sweep() {
-    if (reduced || phase === 'sweeping') return;
-    stack.classList.remove('is-piled', 'is-regrow');
+    if (reduced || state === 'walk') return;
+    peng.style.opacity = '1';
     stack.classList.add('is-swept');
-    phase = 'sweeping';
-    tStart = performance.now();
+    stack.classList.remove('is-cleared');
+    state = 'walk';
+    t0 = performance.now();
   }
 
   stack.addEventListener('click', () => { sweep(); if (typeof sound === 'function') sound('pop'); });
   stack.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sweep(); } });
   let rt = null;
-  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(buildCaps, 220); }, { passive: true });
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(measure, 200); }, { passive: true });
 
-  split();
-  buildCaps();
-  if (document.fonts?.ready) document.fonts.ready.then(buildCaps);
-  if (!reduced) setTimeout(sweep, 2600);
+  measure();
+  if (document.fonts?.ready) document.fonts.ready.then(measure);
+  if (!reduced) setTimeout(sweep, 3000);
   raf = requestAnimationFrame(step);
 }
 
@@ -575,29 +659,32 @@ function landingView() {
     <div class="hero__badge reveal"><span class="pulse-dot"></span> внутренний сервис · Ozon Team</div>
     <div class="hero__stack reveal" id="hero-stack" data-act="hero-sweep" role="button" tabindex="0" aria-label="Расчистить снег с заголовка">
       <h1 class="hero__word"><span class="hw-line hw-line--plain" data-line>Тайный</span><span class="hw-line hw-line--grad" data-line>Санта</span></h1>
-      <span class="snowpile" aria-hidden="true"></span>
-      <svg class="plow" viewBox="0 0 100 62" aria-hidden="true">
-        <!-- отвал (сгребает снег в кучу) -->
-        <path d="M6 40 L24 34 L26 54 L6 56 Z" fill="#E8F1FF" stroke="#0B2E6F" stroke-width="2.6" stroke-linejoin="round"/>
-        <path d="M7 40c4-3 9-3 12 0 3-3 8-3 11 0" fill="#FFFFFF" stroke="#BFD8FF" stroke-width="1.6"/>
-        <!-- корпус -->
-        <rect x="24" y="34" width="50" height="20" rx="8" fill="#0071FF"/>
-        <rect x="24" y="34" width="50" height="9" rx="4.5" fill="#3D93FF"/>
-        <!-- кабина -->
-        <rect x="56" y="22" width="22" height="18" rx="6" fill="#EAF3FF" stroke="#0B2E6F" stroke-width="2.2"/>
-        <rect x="60" y="26" width="14" height="9" rx="3" fill="#0B2E6F" opacity=".8"/>
-        <!-- мигалка -->
-        <circle class="plow__lamp" cx="67" cy="18" r="3.6" fill="#FF7A00"/>
-        <!-- колёса -->
-        <g class="plow__wheel" style="transform-origin:36px 54px">
-          <circle cx="36" cy="54" r="6.5" fill="#12203F"/><circle cx="36" cy="54" r="2.4" fill="#FFD28A"/>
-        </g>
-        <g class="plow__wheel" style="transform-origin:64px 55px">
-          <circle cx="64" cy="55" r="5.6" fill="#12203F"/><circle cx="64" cy="55" r="2" fill="#FFD28A"/>
-        </g>
-      </svg>
+      <canvas class="snowfx" aria-hidden="true"></canvas>
+      <span class="icicles" aria-hidden="true"></span>
+      <div class="penguin" aria-hidden="true">
+        <svg viewBox="0 0 72 84">
+          <ellipse cx="30" cy="78" rx="20" ry="3.6" fill="rgba(4,16,44,.35)"/>
+          <g class="pg-shovel">
+            <rect x="50" y="24" width="3.6" height="30" rx="1.8" fill="#B4713A"/>
+            <path d="M44 52h15l-2.6 15a4.4 4.4 0 0 1-4.4 3.8h-.2a4.4 4.4 0 0 1-4.4-3.8z" fill="#DCEBFF" stroke="#7FA4D8" stroke-width="2.2"/>
+          </g>
+          <ellipse cx="31" cy="50" rx="19.5" ry="23" fill="#1B2A46"/>
+          <ellipse cx="31" cy="53" rx="14" ry="18.5" fill="#F8FBFF"/>
+          <circle cx="31" cy="24" r="16" fill="#1B2A46"/>
+          <ellipse cx="31" cy="28" rx="11.6" ry="10.4" fill="#F8FBFF"/>
+          <circle cx="26" cy="23.4" r="2.4" fill="#12203F"/><circle cx="36.2" cy="23.4" r="2.4" fill="#12203F"/>
+          <circle cx="26.8" cy="22.5" r=".8" fill="#fff"/><circle cx="37" cy="22.5" r=".8" fill="#fff"/>
+          <path d="M28 29.6h6.2L31 34.4z" fill="#FF9F1C"/>
+          <path d="M16.6 38.4c8 3.8 20.4 3.8 28.4 0" fill="none" stroke="#FF2D72" stroke-width="5.6" stroke-linecap="round"/>
+          <path d="M41 40.4c3.8 1.4 4 6 1.6 9.6" fill="none" stroke="#FF2D72" stroke-width="5" stroke-linecap="round"/>
+          <path class="pg-arm" d="M47 42c5 2.2 7.6 7.6 6.6 13" fill="none" stroke="#1B2A46" stroke-width="7" stroke-linecap="round"/>
+          <g class="pg-foot pg-foot--l"><path d="M23 71l-7 4.6h15.5z" fill="#FF9F1C"/></g>
+          <g class="pg-foot pg-foot--r"><path d="M36 71l-7 4.6h15.5z" fill="#FF9F1C"/></g>
+        </svg>
+      </div>
+      <span class="snowball" aria-hidden="true"></span>
     </div>
-    <span class="hero__hint">Клик по заголовку — <b>снегоуборщик</b> сгребёт снег в кучу ❄️</span>
+    <span class="hero__hint">Клик по заголовку — <b>пингвин</b> сгребёт снег лопатой ❄️</span>
     <p class="hero__sub reveal">Соберите команду, проведите жеребьёвку и обменяйтесь подарками. Онлайн, без регистрации, без рекламы и без подписок — всё, что обычно продают, здесь уже включено.</p>
     <div class="hero__cta reveal">
       <button class="btn btn--primary btn--lg magnet" data-act="create-game"><span>Создать игру «Тайный Санта»</span></button>
