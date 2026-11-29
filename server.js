@@ -772,7 +772,7 @@ async function api(req, res, url) {
 
   // --- публичное -------------------------------------------------------
   if (p[0] === 'health' && method === 'GET') {
-    return ok(res, { status: 'ok', uptime: Math.round(process.uptime()), games: Object.keys(DB.games).length, version: '1.1.0', storage: storageInfo() });
+    return ok(res, { status: 'ok', uptime: Math.round(process.uptime()), games: Object.keys(DB.games).length, version: '1.2.0', build: '2026-11-29-snow', storage: storageInfo() });
   }
   if (p[0] === 'storage' && method === 'GET') {
     return ok(res, { storage: storageInfo() });
