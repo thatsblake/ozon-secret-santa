@@ -116,3 +116,56 @@ curl https://<ваш-сервис>.onrender.com/api/health
 
 **Для теста прямо сейчас**, пока идёт деплой, уже доступна публичная ссылка на запущенный экземпляр:
 `https://3000-isi1pni0y7s7stncnj6io.e2b.app` — её можно кинуть коллегам. Она живёт, пока открыта эта сессия, поэтому для постоянного теста всё равно нужен Render.
+
+---
+
+## Готовый деплой (уже сделан)
+
+| Что | Значение |
+| --- | --- |
+| Сайт | **https://ozon-secret-santa.onrender.com** |
+| Код | https://github.com/thatsblake/ozon-secret-santa |
+| База данных | https://github.com/thatsblake/ozon-secret-santa-data (приватный) |
+| Render Dashboard | https://dashboard.render.com/web/srv-dc6431t6e07s73cohek0 |
+| Health | https://ozon-secret-santa.onrender.com/api/health |
+
+Каждый `git push` в `main` → Render сам пересобирает и перезапускает сайт (autoDeploy `commit`).
+
+## Бесплатное постоянное хранилище (важно)
+
+На free-плане диск Render эфемерный: при редеплое и после засыпания файлы стираются.
+Решение без оплаты и без сторонних сервисов — **приватный GitHub-репозиторий как база**:
+
+- сервер при старте скачивает `data/db.json` из репозитория данных;
+- все изменения (`save()`) складываются на локальный диск и раз в 15 секунд уезжают в GitHub;
+- при остановке контейнера (SIGTERM) делается финальный flush;
+- если GitHub недоступен — сервер продолжает работать на локальном диске, а `lastSyncError` виден в `/api/health`;
+- конкурентная запись (файл изменили извне) обрабатывается повтором с новым `sha`.
+
+Переменные в Dashboard → Environment:
+
+```
+GITHUB_DB_REPO   = thatsblake/ozon-secret-santa-data
+GITHUB_DB_TOKEN  = github_pat_…   (права Contents: read/write только на этот репозиторий)
+GITHUB_DB_PATH   = data/db.json
+GITHUB_DB_BRANCH = main
+DATA_SYNC_MS     = 15000
+```
+
+Статус хранилища: `GET /api/health` → `storage.mode` = `github|disk`, `pending`, `lastSyncAt`, `lastSyncError`.
+Принудительная синхронизация: `POST /api/storage/sync`.
+
+Проверено сквозным тестом: игра, созданная на проде, пережила полный редеплой Render
+(диск стёрт) и вернулась из GitHub-хранилища.
+
+Ограничения бесплатного варианта: сервис засыпает после ~15 минут простоя (первый заход
+30–60 с); данные между сохранением и синхронизацией живут до 15 секунд — при жёстком
+убийстве контейнера в это окно последние правки могут не уехать. Для игры на 10–30 человек
+этого с запасом достаточно; если нужна гарантия «в ноль» — Render Disk (Starter+) или свой сервер.
+
+## CI (GitHub Actions)
+
+Готовый workflow лежит в `ci/github-workflows-ci.yml`. Чтобы включить, скопируйте его в
+`.github/workflows/ci.yml` через веб-интерфейс GitHub (Add file → Create new file → вставьте путь).
+Автоматическая заливка по токену без scope `workflow` GitHub-ом запрещена — поэтому файл
+пока лежит вне `.github/`, на деплой это не влияет.
