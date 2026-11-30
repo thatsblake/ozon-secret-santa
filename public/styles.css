@@ -753,7 +753,7 @@ body[data-theme="ozon"][data-mode="night"]::before{
   cursor:pointer;-webkit-tap-highlight-color:transparent;
 }
 .hero__stack .hero__word{position:relative;z-index:3;margin:0}
-.hw-line{display:block;margin-left:0!important;white-space:nowrap}
+.hw-line{display:block;position:relative;margin-left:0!important;white-space:nowrap}
 /* буквы — отдельные боксы, каждая строка со своим градиентом */
 .hero__word .hw-line .gl{display:inline-block;margin-left:0!important;background:none!important;color:inherit;-webkit-text-fill-color:inherit}
 .hero__word .hw-line--plain .gl{background-image:inherit!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent;-webkit-text-fill-color:transparent}
@@ -773,54 +773,61 @@ body[data-mode="day"] .hw-line--grad{
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 
-/* ---------- СНЕГ НА БУКВАХ + ПИНГВИН-ДВОРНИК ---------- */
-/* верхняя строка — «лёд»: сверху насыщенный синий, книзу белый (чтобы снег читался) */
-.hero__word .hw-line--plain{
-  background-image:linear-gradient(180deg,#0E3576 0%,#1850B4 26%,#3C79E0 52%,#A8CBF2 78%,#F2F8FF 100%);
-  background-size:100% 100%;background-repeat:no-repeat;
+/* ---------- ПРЕМИАЛЬНЫЙ ЛЕДЯНОЙ ЗАГОЛОВОК ---------- */
+@property --crest{syntax:'<percentage>';inherits:false;initial-value:27%}
+
+.hero__word .hw-line{
+  background-repeat:no-repeat,no-repeat,no-repeat;
+  background-size:250% 100%,100% 100%,100% 100%;
+  background-position:0% 0, 0 0, 0 0;
   -webkit-background-clip:text;background-clip:text;
   color:transparent;-webkit-text-fill-color:transparent;
+  /* 1) медленный блик  2) снежная кромка по контуру  3) базовый градиент */
+  background-image:
+    linear-gradient(105deg, rgba(255,255,255,0) 42%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 58%),
+    linear-gradient(180deg,
+      #FFFFFF 0 calc(var(--crest) - 3%),
+      #EEF6FF var(--crest),
+      rgba(214,233,255,.88) calc(var(--crest) + 1.6%),
+      rgba(160,200,248,.55) calc(var(--crest) + 3.4%),
+      rgba(130,178,240,.28) calc(var(--crest) + 5.5%),
+      rgba(255,255,255,0) calc(var(--crest) + 12%)),
+    linear-gradient(180deg, #0B2E6F 0%, #17509F 30%, #3E7FD8 58%, #A9CCF3 84%, #EEF6FF 100%);
+  animation:frostCrest 8s ease-in-out infinite alternate, heroShimmer 9s ease-in-out infinite;
+}
+.hero__word .hw-line--grad{
+  background-image:
+    linear-gradient(105deg, rgba(255,255,255,0) 42%, rgba(255,255,255,.5) 50%, rgba(255,255,255,0) 58%),
+    linear-gradient(180deg,
+      #FFFFFF 0 calc(var(--crest) - 3%),
+      #F6FBFF var(--crest),
+      rgba(255,255,255,.72) calc(var(--crest) + 2%),
+      rgba(255,255,255,.3) calc(var(--crest) + 4.5%),
+      rgba(255,255,255,0) calc(var(--crest) + 12%)),
+    linear-gradient(100deg, var(--brand), var(--brand2) 55%, var(--accent));
 }
 body[data-mode="day"] .hero__word .hw-line--plain{
-  background-image:linear-gradient(180deg,#08255C 0%,#1850B4 34%,#5A93E8 72%,#DCEBFF 100%);
+  background-image:
+    linear-gradient(105deg, rgba(255,255,255,0) 42%, rgba(255,255,255,.6) 50%, rgba(255,255,255,0) 58%),
+    linear-gradient(180deg, #FFFFFF 0 calc(var(--crest) - 4%), #FFFFFF var(--crest), rgba(120,165,232,.7) calc(var(--crest) + 1.2%), rgba(255,255,255,0) calc(var(--crest) + 11%)),
+    linear-gradient(180deg, #06204F 0%, #17509F 36%, #5E96E8 74%, #DCEBFF 100%);
 }
+/* «дыхание» кромки + медленный блик */
+@keyframes frostCrest{from{--crest:25%}to{--crest:30%}}
+@keyframes heroShimmer{0%,72%{background-position:-160% 0, 0 0, 0 0}100%{background-position:160% 0, 0 0, 0 0}}
 
-/* снег рисуется на canvas (см. initHeroSnow) */
-.snowfx{position:absolute;inset:0;z-index:4;pointer-events:none;display:block}
+/* мягкое ледяное свечение вокруг заголовка */
+.hero__stack{filter:drop-shadow(0 18px 44px rgba(70,140,255,.2))}
 
-/* сосульки под кромкой снега */
-.icicles{position:absolute;inset:0;z-index:5;pointer-events:none;display:block;overflow:hidden}
-.icicles i{
-  position:absolute;display:block;border-radius:0 0 70% 70%;
-  background:linear-gradient(180deg,#F4FAFF 0%,#D7E9FF 55%,rgba(186,214,250,.1) 100%);
-  box-shadow:0 1px 5px rgba(150,195,255,.85),inset 0 0 2px #fff;
-  transform-origin:50% 0;animation:icSway 3.4s ease-in-out infinite;
-  transition:opacity .4s;
+/* сдув инея: кромка съезжает вниз, блик проходит */
+.hero__stack.is-thawing .hw-line{
+  transition:--crest .85s cubic-bezier(.4,.05,.3,1);
+  --crest:-8%;
+  filter:brightness(1.05);
 }
-@keyframes icSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
-.hero__stack.is-swept .icicles{opacity:0;transition:opacity .5s .9s}
-
-/* пингвин-дворник */
-.penguin{
-  position:absolute;left:0;top:0;z-index:6;width:clamp(42px,3.8vw,56px);
-  opacity:0;transition:opacity .4s;pointer-events:none;will-change:transform;
-  filter:drop-shadow(0 9px 10px rgba(4,16,44,.45));
-}
-.penguin svg{display:block;width:100%;height:auto}
-.penguin.is-walking .pg-foot--l{animation:pgStep .42s ease-in-out infinite}
-.penguin.is-walking .pg-foot--r{animation:pgStep .42s ease-in-out infinite reverse}
-.penguin.is-walking .pg-shovel{transform-origin:50px 40px;animation:pgShovel 1s ease-in-out infinite}
-.penguin.is-throw .pg-shovel{transform-origin:50px 40px;animation:pgThrow .55s ease-out both}
-@keyframes pgStep{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.6px)}}
-@keyframes pgShovel{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(-30deg)}}
-@keyframes pgThrow{0%{transform:rotate(-28deg)}60%{transform:rotate(62deg)}100%{transform:rotate(24deg)}}
-
-/* ком снега перед лопатой */
-.snowball{
-  position:absolute;left:0;top:0;z-index:6;width:12px;height:12px;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#FFFFFF 0 55%,#E8F3FF 78%,#CBE0FF 100%);
-  box-shadow:0 2px 5px rgba(4,16,44,.45),inset 0 -2px 0 rgba(150,195,255,.5);
-  opacity:0;pointer-events:none;will-change:transform;
+.hero__stack.is-back .hw-line{
+  transition:--crest 1.25s cubic-bezier(.2,.9,.3,1);
+  --crest:27%;
 }
 
 /* короткий блик, когда снег счищен */

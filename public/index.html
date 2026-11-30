@@ -7,7 +7,7 @@
   <meta name="description" content="Внутренний Тайный Санта для команды: жеребьёвка, вишлисты, анонимный чат, анкеты и полный контроль организатора. Без регистрации, рекламы и внешних сервисов.">
   <title>Тайный Санта · Ozon Team</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css?v=20261130g">
+  <link rel="stylesheet" href="/styles.css?v=20261130j">
 </head>
 <body data-theme="ozon" data-mode="night">
   <div class="bg-layer"></div>
@@ -16,10 +16,25 @@
   <div class="noise"></div>
   <canvas id="fx"></canvas>
 
+  <!-- морозный иней на заголовке: органичная «рыхлая» кромка -->
+  <svg class="frost-defs" aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden">
+    <defs>
+      <filter id="frostEdge" x="-15%" y="-60%" width="130%" height="220%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.06" numOctaves="2" seed="7" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G" result="disp"/>
+        <feGaussianBlur in="disp" stdDeviation="0.5"/>
+      </filter>
+      <filter id="frostSoft" x="-20%" y="-80%" width="140%" height="260%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.07" numOctaves="2" seed="21" result="n2"/>
+        <feDisplacementMap in="SourceGraphic" in2="n2" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+        <feGaussianBlur stdDeviation="2.4"/>
+      </filter>
+    </defs>
+  </svg>
   <div id="app"></div>
   <div class="toast-stack" id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script src="/app.js?v=20261130g"></script>
+  <script src="/app.js?v=20261130j"></script>
 </body>
 </html>
